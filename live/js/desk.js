@@ -48,7 +48,8 @@ function render() {
   if (newest > handSeen) { handSeen = newest; try { localStorage.setItem('jdb-hand-seen', String(newest)); } catch (e) { /* 略過 */ } const x = hands[0]; if (Date.now() - x.ts < 30 * 60000) toast(`第 ${x.t} 桌裁判 ${fmtTime(x.ts)} 由 ${x.from} 換成 ${x.to}，請到「裁判」分頁確認`, 8000); }
   const swN = swapList().filter(x => !x.sw.sent).length + hands.length;
   const due = dueNotices(s).length, rep = [...D.byId.values()].filter(m => m.status === 'reported').length;
-  const badge = k => (k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
+  const fbNew = fbNewest(s) > fbSeen;
+  const badge = k => (k === 'setup' && fbNew ? '<span class="ndot" title="有新的問題與建議回報"></span>' : k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}${t}${badge(k)}</button>`).join('');
   if (!D.events.length && tab !== 'setup') tab = 'setup';
   if (!curEv || !D.events.some(e => e.name === curEv)) curEv = D.events.length ? byPill(D.events)[0].name : null;
@@ -1336,11 +1337,20 @@ function viewSetup(s) {
         <li>清除比賽紀錄：<b>會清除</b>桌次、比分、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
         <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>${feedbackPanel(s)}`;
 }
-/** 即時賽程「問題與建議回報」送來的回饋，新的在上面 */
+/** 即時賽程「問題與建議回報」送來的回饋，新的在上面；預設收合，有新回饋時「資料設定」分頁顯示紅點 */
+let fbOpen = false;
+let fbSeen = 0;
+try { fbSeen = Number(localStorage.getItem('jdb-fb-seen')) || 0; } catch (e) { /* 略過 */ }
+const fbNewest = s => Math.max(0, ...Object.values(s.feedback || {}).map(x => x.ts || 0));
+function fbMarkSeen(s) { const n = fbNewest(s); if (n > fbSeen) { fbSeen = n; try { localStorage.setItem('jdb-fb-seen', String(n)); } catch (e) { /* 略過 */ } } }
 function feedbackPanel(s) {
   const list = Object.entries(s.feedback || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts);
   const d = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()} ${fmtTime(t)}`; };
-  return `<div class="panel"><h2>問題與建議回報（${list.length}）</h2>${list.length ? `<table class="list"><tbody>${list.map(x => `<tr><td class="small nowrap">${d(x.ts)}</td><td style="white-space:pre-wrap">${esc(x.t)}</td><td class="small muted">${esc(x.p || '')}</td><td><button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">還沒有回饋。</p>'}</div>`;
+  const nw = list.filter(x => x.ts > fbSeen).length;
+  if (fbOpen) fbMarkSeen(s);
+  const head = `<div class="row phead" data-fbopen role="button" tabindex="0" aria-expanded="${fbOpen}"><h2 style="margin:0">問題與建議回報（${list.length}）</h2>${nw && !fbOpen ? `<span class="ndot" title="${nw} 則新回饋"></span>` : ''}<span class="spacer"></span>${icon(fbOpen ? 'chevup' : 'chevdown')}</div>`;
+  if (!fbOpen) return `<div class="panel">${head}</div>`;
+  return `<div class="panel">${head}<div style="height:10px"></div>${list.length ? `<table class="list"><tbody>${list.map(x => `<tr><td class="small nowrap">${d(x.ts)}</td><td style="white-space:pre-wrap">${esc(x.t)}</td><td class="small muted">${esc(x.p || '')}</td><td><button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">還沒有回饋。</p>'}</div>`;
 }
 
 // ---------------- 停車證 ----------------
@@ -1542,6 +1552,7 @@ async function importRoster(file) {
 // ---------------- 事件 ----------------
 // 擬信催交：照常打開信件程式，稍後記下擬信時間（先讓連結動作完成再重畫）
 document.addEventListener('click', ev => {
+  if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
   const fd = ev.target.closest('[data-fbdel]');
   if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;

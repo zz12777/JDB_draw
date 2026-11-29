@@ -721,3 +721,5 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 .top .tbtn { color: #fff; font: inherit; font-size: 13px; background: none; border: 1px solid rgba(255,255,255,.45); padding: 4px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 .top .tbtn:hover { background: rgba(255,255,255,.12); }
 @media (max-width: 640px) { .top .tbtn span { display: none; } }
+/* 新項目的紅點（大會台分頁、收合的區塊） */
+.ndot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-left: 5px; vertical-align: top; }

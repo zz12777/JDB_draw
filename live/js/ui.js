@@ -223,7 +223,8 @@ export function refOf(m, t) {
  * root：從本頁到網站根目錄的相對路徑
  */
 export function sysNav(cur, root) {
-  const items = [['home', '首頁', ''], ['draw', '抽籤系統', 'draw/'], ['desk', '大會台', 'live/desk.html']];
+  // 大會台和抽籤系統不會同時使用，大會台不放抽籤系統的連結
+  const items = [['home', '首頁', ''], ['draw', '抽籤系統', 'draw/'], ['desk', '大會台', 'live/desk.html']].filter(([k]) => !(cur === 'desk' && k === 'draw'));
   return `<nav class="top-nav" aria-label="切換系統">${items.map(([k, t, p]) => `<a class="${k === cur ? 'on' : ''}" href="${root}${p}">${t}</a>`).join('')}</nav>`;
 }
 /** 標題列。opt.nav：要顯示切換系統時填目前系統；links：本頁專用連結；opt.account：登出按鈕 */
