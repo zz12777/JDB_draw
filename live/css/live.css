@@ -717,3 +717,7 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 .gamerow input.gw { background: var(--yellow-soft); border-color: var(--yellow); font-weight: 700; }
 .gname { text-align: center; border: 2px solid transparent; border-radius: 8px; padding: 2px 4px; }
 .gname.win { border-color: var(--yellow); background: var(--yellow-soft); color: var(--ink); font-weight: 700; }
+/* 標題列的按鈕（問題與建議回報），樣式同標題列連結 */
+.top .tbtn { color: #fff; font: inherit; font-size: 13px; background: none; border: 1px solid rgba(255,255,255,.45); padding: 4px 10px; border-radius: 6px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.top .tbtn:hover { background: rgba(255,255,255,.12); }
+@media (max-width: 640px) { .top .tbtn span { display: none; } }

@@ -70,7 +70,7 @@ function viewSheet(st) {
       ${sheet.name !== 'unit' ? `<div class="pills">${pill('fst', '', '全部狀態', sheet.st)}${pill('fst', 'ok', '正取', sheet.st)}${pill('fst', 'unpaid', '待匯款', sheet.st)}${pill('fst', 'wait', '候補', sheet.st)}${pill('fst', 'out', '已退出', sheet.st)}</div>` : ''}</div>
     <div class="gsheet"><table><thead><tr><th class="rn"></th>${cols.map(c => `<th data-sort="${c[0]}" class="${sheet.sort === c[0] ? 'on' : ''}">${esc(c[1])}${sheet.sort === c[0] ? (sheet.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
       <tbody>${rows.map((x, i) => `<tr data-rid="${x.r.id}" class="${x.e && stOf(st, x.e) === 'out' ? 'dim' : x.e && stOf(st, x.e) === 'wait' ? 'waitrow' : x.e && stOf(st, x.e) === 'unpaid' ? 'unpaidrow' : ''}"><td class="rn">${i + 1}</td>${x.cells.map(c => `<td class="c-${c[0]}">${esc(c[2])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <p class="small muted" style="margin:8px 0 0">點標題排序，點一列看這個單位的完整資料與修改紀錄。</p></div>`;
+</div>`;
 }
 async function exportXlsx(st) {
   if (!window.ExcelJS) { toast('Excel 元件載入中，請稍候再按一次'); return; }
@@ -158,7 +158,7 @@ function viewPay(st) {
     ${rows || '<tr><td colspan="6" class="muted">沒有資料</td></tr>'}</tbody></table></div>
     <div class="panel"><h2>不明款項公告</h2><p class="small muted" style="margin:0 0 8px">只有還沒回報匯款或金額不符的報名者看得到。</p>
       ${notes.map(x => `<div class="row small" style="padding:4px 0;border-top:1px solid var(--line)"><span class="muted">${fmtTime(x.ts)}</span><span>${esc(x.text)}</span><span class="spacer"></span><button class="btn ghost sm danger" data-ndel="${x.id}" aria-label="刪除">${icon('trash')}</button></div>`).join('')}
-      <div class="row" style="margin-top:8px"><input data-nnew placeholder="例：11/22 收到 2,850 元、末五碼 12345，請匯款人回報" style="flex:1;min-width:220px"><button class="btn ghost sm" data-nadd>${icon('plus')}發布</button></div></div>`;
+      <div class="row" style="margin-top:8px">入帳時間<input type="datetime-local" data-ntime>金額<input type="number" min="1" data-namt style="width:110px">元<button class="btn ghost sm" data-nadd>${icon('plus')}發布</button></div></div>`;
 }
 async function exportPay(st) {
   if (!window.ExcelJS) { toast('Excel 元件載入中，請稍候再按一次'); return; }
@@ -292,7 +292,7 @@ document.addEventListener('click', ev => {
   else if (d.pf !== undefined) { payFilter = d.pf; render(); }
   else if (d.recv) { update(n => { const r = n.regs[d.recv]; r.fin = { state: 'received', at: Date.now(), by: BY() }; r.log.push({ ts: Date.now(), by: BY(), text: '總務確認已收到款項' }); }); toast('已標示為已收到款項'); }
   else if ('remind' in d) openMail(remindMail(st));
-  else if ('nadd' in d) { const v = $('[data-nnew]').value.trim(); if (!v) { toast('請輸入公告內容'); return; } update(n => { n.settings.payNotices = [...(n.settings.payNotices || []), { id: Math.random().toString(36).slice(2, 8), text: v, ts: Date.now() }]; }); toast('已發布'); }
+  else if ('nadd' in d) { const tm = $('[data-ntime]').value, amt = Number($('[data-namt]').value); if (!tm || !amt) { toast('請填寫入帳時間與金額'); return; } const v = `${fmtDT(tm)} 收到 ${amt.toLocaleString('en-US')} 元，請匯款人回報末五碼與單位`; update(n => { n.settings.payNotices = [...(n.settings.payNotices || []), { id: Math.random().toString(36).slice(2, 8), text: v, ts: Date.now() }]; }); toast('已發布'); }
   else if (d.ndel) { update(n => { n.settings.payNotices = (n.settings.payNotices || []).filter(x => x.id !== d.ndel); }); }
   else if (d.mis) { const note = ($(`[data-mnote="${d.mis}"]`).value || '').trim() || '匯款金額與應繳金額不符'; update(n => { const r = n.regs[d.mis]; r.fin = { state: 'mismatch', note, at: Date.now(), by: BY() }; r.log.push({ ts: Date.now(), by: BY(), text: `總務標示金額不符：${note}` }); }); }
   else if (d.promote) {

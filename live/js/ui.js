@@ -230,7 +230,7 @@ export function sysNav(cur, root) {
 export function header(state, role, links = [], opt = {}) {
   const group = list => (list.length ? `<div class="top-group">${list.join('')}</div>` : '');
   return `<img src="img/logo.png" alt="" data-brand><div><h1>${esc(state.title || '交大盃')}</h1><div class="sub">${esc(state.edition || '')}${role ? `　${role}` : ''}</div></div>
-    <span class="spacer"></span><div class="top-actions">${opt.nav ? sysNav(opt.nav, '../') : ''}${group(links.map(l => `<a href="${l[1]}${location.search}">${l[0]}</a>`))}${group(opt.account ? [opt.account] : [])}</div>`;
+    <span class="spacer"></span><div class="top-actions">${opt.nav ? sysNav(opt.nav, '../') : ''}${group([...(opt.extra ? [opt.extra] : []), ...links.map(l => `<a href="${l[1]}${location.search}">${l[0]}</a>`)])}${group(opt.account ? [opt.account] : [])}</div>`;
 }
 export { EVENT_FULL };
 

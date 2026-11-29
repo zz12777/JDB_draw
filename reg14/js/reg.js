@@ -71,7 +71,7 @@ function homeView(st) {
   const title = { open: '報名中', before: '尚未開放報名', edit: '報名已截止', closed: '名單修改已截止' }[ph];
   const head = `<div class="panel"><div class="row"><h2 style="margin:0">${title}</h2><span class="muted small">報名期間 ${fmtDT(t.open)} 至 ${fmtDT(t.close)}，名單修改截止 ${fmtDT(t.editClose)}</span><span class="spacer"></span>${ph === 'open' ? `<button class="btn" data-new>${icon('plus')}${leads.length ? '新增其他報名' : '新增報名'}</button>` : ''}</div></div>`;
   const pn = s.payNotices || [], need = leads.some(l => ['none', 'mismatch'].includes(payState(st, l)));
-  const notice = pn.length && need ? `<div class="panel noticep"><h3>${icon('bell')}不明款項公告</h3>${pn.map(x => `<div class="small">${fmtTime(x.ts)}　${esc(x.text)}</div>`).join('')}<p class="small muted" style="margin:6px 0 0">如果是您的匯款，請在下方填寫匯款回報。</p></div>` : '';
+  const notice = pn.length && need ? `<div class="panel noticep"><h3>${icon('bell')}不明款項公告</h3>${pn.map(x => `<div class="small">${fmtTime(x.ts)}　${esc(x.text)}</div>`).join('')}<p class="small muted" style="margin:6px 0 0">如果是您的匯款，請在下方填寫匯款回報，大會就能對上您的單位。</p></div>` : '';
   return head + notice + (leads.length ? leads.map(l => billCard(st, l, ph)).join('') : '<div class="panel"><p class="muted">這個帳號還沒有報名資料。</p></div>');
 }
 /** 依項目列出名單；tagFn 回傳每筆後面的狀態標籤 */

@@ -167,6 +167,28 @@
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isString() && newData.val() == root.child('t13').child('desk').child('refcode').val()"
         }
+      },
+      "feedback": {
+        ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+        ".indexOn": [
+          "ts"
+        ],
+        "$id": {
+          ".write": "!data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['t', 'ts']) && newData.child('t').isString() && newData.child('t').val().length > 0 && newData.child('t').val().length <= 1000 && newData.child('ts').isNumber() && newData.child('ts').val() <= now",
+          "t": {
+            ".validate": true
+          },
+          "ts": {
+            ".validate": true
+          },
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     },
     "history": {
