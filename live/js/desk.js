@@ -513,7 +513,8 @@ function setTables(mid, text, force = false, busyOk = false) {
       // 還沒開打就把桌次刪掉：視為叫錯，順便收回這場的廣播
       st.calls = (st.calls || []).filter(c => c.mid !== mid);
     }
-    if (added.length) {
+    // 拆桌（已經有桌次再加桌）不新增廣播，即時賽程也不會看到
+    if (added.length && !m.tables.length) {
       st.calls = (st.calls || []).concat({ ts: Date.now(), mid, tables, text: callText(m, tables) }).slice(-40);
     }
   });
@@ -595,10 +596,10 @@ function refLine(m, byBtn) {
   const log = (() => { try { return Array.isArray(m.rec.reflog) ? m.rec.reflog : JSON.parse(m.rec.reflog || '[]'); } catch (e) { return []; } })();
   const byT = new Map(); log.forEach(x => { if (!byT.has(x.t)) byT.set(x.t, []); byT.get(x.t).push(x); });
   const refs = [...new Set([...Object.values(m.rec.refs || {}), m.rec.ref, ...(m.rec.pts || []).map(p => p && p.ref)].filter(Boolean))];
-  const who = byT.size ? [...byT].map(([t, l]) => `${byT.size > 1 ? `${esc(t)} 桌 ` : ''}${l.map(x => `${fmtTime(x.ts)} ${esc(x.n)}`).join(' → ')}`).join('；')
-    : refs.length ? refs.map(esc).join('、') : '未登記';
-  const wo = m.rec.wo ? (m.rec.woBy ? `棄權 ${esc(m.rec.woBy.by)} ${fmtTime(m.rec.woBy.ts)}` : '棄權登記者不明') : '';
-  return `<div class="refline small muted"><span>裁判 ${who}</span>${wo ? `<span>${wo}</span>` : ''}${byBtn || ''}</div>`;
+  // 裁判變動逐行列出，最新的一位粗體；分多桌時每桌一欄
+  const who = byT.size ? [...byT].map(([t, l]) => `<div>${byT.size > 1 ? `<div class="muted">第 ${esc(t)} 桌</div>` : ''}<ul>${l.map((x, i) => `<li${i === l.length - 1 ? ' class="cur"' : ''}>${fmtTime(x.ts)} ${esc(x.n)}</li>`).join('')}</ul></div>`).join('')
+    : `<div>${refs.length ? refs.map(esc).join('、') : '未登記'}</div>`;
+  return `<div class="refline small"><span class="muted">裁判</span>${who}${byBtn || ''}</div>`;
 }
 function scoreModal(m) {
   const locked = false; // 不再鎖定：完賽後大會台仍可修改
@@ -657,7 +658,7 @@ function refreshScore() {
     inp.classList.toggle('bad', gameInvalid(games[gi]));
   });
   const note = $('#sc-note');
-  if (note) note.textContent = m.rec.wo ? '已登記棄權。' : m.result.needFirst3 ? '預賽須打完前三點，目前前三點尚未全部完成。' : '';
+  if (note) note.innerHTML = m.rec.wo ? `已登記棄權${m.rec.woBy ? `<span class="bct">${fmtTime(m.rec.woBy.ts)} ${esc(m.rec.woBy.by)}</span>` : ''}` : m.result.needFirst3 ? '預賽須打完前三點，目前前三點尚未全部完成。' : '';
   const btn = $('#sc-confirm');
   if (btn) btn.disabled = !m.winner;
 }
