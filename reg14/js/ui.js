@@ -4,6 +4,7 @@ export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const P = {
   plus: '<path d="M8 3v10M3 8h10" fill="none"/>',
+  bell: '<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3z" fill="none"/><path d="M6.8 13.8a1.3 1.3 0 0 0 2.4 0" fill="none"/>',
   minus: '<path d="M3 8h10" fill="none"/>',
   info: '<circle cx="8" cy="8" r="6" fill="none"/><path d="M8 7.2v4" fill="none"/><circle cx="8" cy="4.9" r=".7"/>',
   edit: '<path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z" fill="none"/>',
@@ -19,7 +20,7 @@ const P = {
   chevdown: '<path d="M4 6l4 4 4-4" fill="none"/>',
   chevup: '<path d="M4 10l4-4 4 4" fill="none"/>',
   table: '<rect x="2" y="2.5" width="12" height="11" rx="1" fill="none"/><path d="M2 6h12M2 9.5h12M6 2.5v11" fill="none"/>',
-  gear: '<circle cx="8" cy="8" r="2.2" fill="none"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4L5 11M11 5l1.4-1.4" fill="none"/>',
+  gear: '<path d="M6.9 1.8h2.2l.3 1.7 1.3.6 1.4-1 1.6 1.6-1 1.4.6 1.3 1.7.3v2.2l-1.7.3-.6 1.3 1 1.4-1.6 1.6-1.4-1-1.3.6-.3 1.7H6.9l-.3-1.7-1.3-.6-1.4 1-1.6-1.6 1-1.4-.6-1.3-1.7-.3V6.9l1.7-.3.6-1.3-1-1.4 1.6-1.6 1.4 1 1.3-.6z" fill="none"/><circle cx="8" cy="8" r="2" fill="none"/>',
   list: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8" fill="none"/><circle cx="2.8" cy="4" r=".8"/><circle cx="2.8" cy="8" r=".8"/><circle cx="2.8" cy="12" r=".8"/>',
   bars: '<path d="M3 13V8M8 13V3M13 13V6" fill="none"/>',
   help: '<circle cx="8" cy="8" r="6" fill="none"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4" fill="none"/><circle cx="8" cy="11.6" r=".7"/>',

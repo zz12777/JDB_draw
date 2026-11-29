@@ -25,7 +25,8 @@ function render() {
   drawPop(st);
   if (!me) { $('#main').innerHTML = demoBar() + loginView() + `<div class="panel">${infoHtml(st)}</div>`; return; }
   const body = view === 'wiz' ? wizView(st) : view === 'edit' ? editView(st) : homeView(st);
-  $('#main').innerHTML = demoBar('<button class="btn ghost sm" data-reset>重設示範資料</button>') + body;
+  const rep = mine(st, me).some(r => leadOf(st, r) === r && ['reported', 'mismatch'].includes(payState(st, r)));
+  $('#main').innerHTML = demoBar(`${rep ? '<button class="btn ghost sm" data-simrecv>模擬總務確認收到</button>' : ''}<button class="btn ghost sm" data-reset>重設示範資料</button>`) + body;
 }
 
 // ---------------- 登入 ----------------
@@ -69,7 +70,9 @@ function homeView(st) {
   const leads = [...new Set(mine(st, me).map(r => leadOf(st, r)))].sort((a, b) => b.createdAt - a.createdAt);
   const title = { open: '報名中', before: '尚未開放報名', edit: '報名已截止', closed: '名單修改已截止' }[ph];
   const head = `<div class="panel"><div class="row"><h2 style="margin:0">${title}</h2><span class="muted small">報名期間 ${fmtDT(t.open)} 至 ${fmtDT(t.close)}，名單修改截止 ${fmtDT(t.editClose)}</span><span class="spacer"></span>${ph === 'open' ? `<button class="btn" data-new>${icon('plus')}${leads.length ? '新增其他報名' : '新增報名'}</button>` : ''}</div></div>`;
-  return head + (leads.length ? leads.map(l => billCard(st, l, ph)).join('') : '<div class="panel"><p class="muted">這個帳號還沒有報名資料。</p></div>');
+  const pn = s.payNotices || [], need = leads.some(l => ['none', 'mismatch'].includes(payState(st, l)));
+  const notice = pn.length && need ? `<div class="panel noticep"><h3>${icon('bell')}不明款項公告</h3>${pn.map(x => `<div class="small">${fmtTime(x.ts)}　${esc(x.text)}</div>`).join('')}<p class="small muted" style="margin:6px 0 0">如果是您的匯款，請在下方填寫匯款回報。</p></div>` : '';
+  return head + notice + (leads.length ? leads.map(l => billCard(st, l, ph)).join('') : '<div class="panel"><p class="muted">這個帳號還沒有報名資料。</p></div>');
 }
 /** 依項目列出名單；tagFn 回傳每筆後面的狀態標籤 */
 function roster(entries, tagFn = () => '') {
@@ -124,7 +127,7 @@ const blankGroup = (g, unit) => ({ group: g, unit: unit || '', entries: GROUPS[g
 
 function groupForm(st, d, r) {
   const s = st.settings;
-  const tag = e => { const o = r && r.entries.find(x => x.id === e.id); if (!o) return ''; const k = stOf(st, o); return k === 'wait' ? `<span class="st wait">${isCapped(st, o) ? '備取' : '候補'}第 ${waitRank(st, o)} 位</span>` : k === 'unpaid' ? '<span class="st unpaid">待完成報名</span>' : '<span class="st ok">正取</span>'; };
+  const tag = e => { const o = r && r.entries.find(x => x.id === e.id); if (!o) return ''; const k = stOf(st, o); return k === 'wait' ? `<span class="st wait">${isCapped(st, o) ? '備取' : '候補'}第 ${waitRank(st, o)} 位</span>` : k === 'unpaid' ? '<span class="st unpaid">待匯款</span>' : '<span class="st ok">正取</span>'; };
   const teamBox = (e, k) => {
     const c = s.events[e.ev], mem = e.members.length ? e.members : [''];
     return `<div class="ebox" data-eid="${e.id}"><div class="row">${tag(e)}<span class="spacer"></span><button class="btn ghost sm danger" data-del-entry="${e.id}">${icon('trash')}${r && r.entries.some(x => x.id === e.id) ? '退出' : '移除'}</button></div>
@@ -316,6 +319,7 @@ document.addEventListener('click', ev => {
   else if ('wnone' in d) { wiz.step = 'review'; render(); scrollTo(0, 0); }
   else if ('wcancel' in d) { wiz = null; view = 'home'; render(); }
   else if (d.payagain) { payOpen.add(d.payagain); render(); }
+  else if ('simrecv' in d) { update(n => mine(n, me).forEach(r => { if (leadOf(n, r) === r && ['reported', 'mismatch'].includes(payState(n, r))) { r.fin = { state: 'received', at: Date.now(), by: 'finance@example.com' }; r.log.push({ ts: Date.now(), by: 'finance@example.com', text: '總務確認已收到款項' }); } })); toast('已模擬總務確認收到款項'); }
   else if (d.wgo) { wiz.step = d.wgo; render(); scrollTo(0, 0); }
   else if (d.wedit) { const i = Number(d.wedit), g = wiz.groups[i]; wiz.cur = { ...g, entries: JSON.parse(JSON.stringify(g.entries)) }; wiz.curIdx = i; wiz.step = 'fill'; render(); scrollTo(0, 0); }
   else if (d.wdel) { if (confirm('刪除這個組別的報名內容？')) { wiz.groups.splice(Number(d.wdel), 1); wiz.step = wiz.groups.length ? 'review' : 'pick'; render(); } }

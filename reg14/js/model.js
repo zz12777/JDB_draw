@@ -10,7 +10,7 @@ export const KIND = { 男團: 'team', 女團: 'team', 社團: 'team', 男單: 's
 export const UNIT_WORD = { team: '隊', single: '人', double: '組' };
 export const groupOf = ev => Object.keys(GROUPS).find(g => GROUPS[g].events.includes(ev));
 
-export const STATUS_TEXT = { ok: '正取', wait: '候補', unpaid: '待完成報名', out: '已退出' };
+export const STATUS_TEXT = { ok: '正取', wait: '候補', unpaid: '待匯款', out: '已退出' };
 export const PAY_TEXT = { none: '尚未回報', reported: '已回報，待對帳', received: '已收到款項', mismatch: '金額不符' };
 
 /** 第十三屆的設定（往年紀錄第一筆，也是預設值） */
@@ -32,7 +32,6 @@ export const T13 = {
     '個人賽報名未滿 8 組則取消比賽並全額退費；未報名成功的隊伍全額退費；額滿在粉絲專頁公告。',
     '大專團體隊名限學校名稱加上一個編號字元（例：陽明交大A、陽明交大紅）；社會組隊名限 6 個字元以內。',
     '停車證一車一張、可停一日，每張 50 元，隨報名費一起匯款。',
-    '10/11 12:00 開始報名；10/31 12:00 前完成報名與匯款確認；11/1 至 11/7 12:00 候補匯款；11/1 至 11/5 寄出候補成功與不成功信；名單修改截止 11/8 17:00；11/11 19:00 抽籤；11/18 公布。',
   ],
 };
 /** 依比賽第一天，照第十三屆的間隔推算報名與候補期程 */
@@ -130,15 +129,15 @@ function calc(st) {
     // 還沒完成的：名額還沒滿是「待完成報名」（要繳費）；已經滿了就是候補，不用先繳費
     rest.filter(x => x.t == null && !capped.has(x.e.id)).forEach(x => { if (ok < open) out.st.set(x.e.id, 'unpaid'); else { out.st.set(x.e.id, 'wait'); wait.push(x); } });
     rest.filter(x => capped.has(x.e.id)).forEach(x => { out.st.set(x.e.id, 'wait'); x.capped = true; wait.push(x); });
-    // 候補順序
+    // 候補順序：依送出報名的時間（候補不用先繳費）
     let order;
     if (c.perUnitOk) {
-      const keyT = x => x.t ?? doneAt(st, x.r, x.e) ?? x.e.ts;
+      const keyT = x => x.e.ts;
       const groups = new Map();
       wait.slice().sort((a, b) => keyT(a) - keyT(b) || a.e.ts - b.e.ts).forEach(x => { if (!groups.has(x.r.unit)) groups.set(x.r.unit, []); groups.get(x.r.unit).push(x); });
       order = [];
       for (let round = 0; order.length < wait.length; round++) groups.forEach(g => { if (g[round]) order.push(g[round]); });
-    } else order = wait.slice().sort((a, b) => (a.t ?? a.e.ts) - (b.t ?? b.e.ts));
+    } else order = wait.slice().sort((a, b) => a.e.ts - b.e.ts);
     order.forEach((x, i) => out.rank.set(x.e.id, i + 1));
     out.q[ev] = { quota: c.quota || 0, reserved: c.reserved || 0, open, ok, wait: order.length, unpaid: rest.filter(x => out.st.get(x.e.id) === 'unpaid').length, left: open === Infinity ? Infinity : Math.max(0, open - ok), full: ok >= open, waitList: order };
   });

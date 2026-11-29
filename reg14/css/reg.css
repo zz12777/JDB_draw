@@ -163,3 +163,27 @@ button.gopt { text-align: left; font: inherit; width: 100%; }
 button.gopt:hover { border-color: var(--blue); background: var(--blue-soft); }
 .panel > h3:first-child { margin-top: 0; }
 button.gopt { display: flex; }
+/* 繳費對帳 */
+.prep { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.prep b { font-size: 16px; }
+.prep .l5 { background: var(--blue-soft); color: var(--blue); border-radius: 4px; padding: 0 6px; font-weight: 700; font-size: 14px; }
+.prep + .prep { margin-top: 4px; }
+/* 明細的欄位表 */
+table.kv { border-collapse: collapse; margin: 4px 0; }
+table.kv th { text-align: left; font-weight: 400; color: var(--muted); padding: 3px 14px 3px 0; white-space: nowrap; vertical-align: top; font-size: 14px; }
+table.kv td { padding: 3px 0; vertical-align: top; }
+/* 往年期程時間軸 */
+.tlc { margin: 10px 0 4px; }
+.tlr { display: grid; grid-template-columns: 9.5em 1fr 13em; gap: 10px; align-items: center; font-size: 13px; padding: 3px 0; }
+.tlbar { position: relative; height: 14px; border-bottom: 2px solid var(--line); }
+.tlbar i { position: absolute; bottom: -6px; }
+.tlbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--blue); margin-left: -5px; }
+.tlbar .seg { height: 8px; bottom: -5px; border-radius: 4px; background: var(--blue-2); min-width: 6px; }
+.tlr.game .dot { background: var(--yellow); outline: 2px solid var(--ink); }
+.tlr.game .tll { font-weight: 700; }
+.tld { color: var(--muted); }
+@media (max-width: 640px) { .tlr { grid-template-columns: 7em 1fr; } .tld { grid-column: 1 / -1; padding-left: 7em; } }
+.noticep { border-color: var(--yellow); background: var(--yellow-soft); }
+.noticep h3 { margin: 0 0 6px; display: flex; gap: 6px; align-items: center; }
+.demobar .btn + .btn { margin-left: 0; }
+.list table.kv th, .list table.kv td { border: 0; background: none; padding: 2px 14px 2px 0; }
