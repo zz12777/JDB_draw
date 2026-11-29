@@ -1334,7 +1334,13 @@ function viewSetup(s) {
         <li>下載備份檔：存下目前全部資料，每天賽程結束各下載一份</li>
         <li>還原備份檔：用備份檔覆蓋目前全部資料</li>
         <li>清除比賽紀錄：<b>會清除</b>桌次、比分、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
-        <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>`;
+        <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>${feedbackPanel(s)}`;
+}
+/** 即時賽程「問題與建議回報」送來的回饋，新的在上面 */
+function feedbackPanel(s) {
+  const list = Object.entries(s.feedback || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts);
+  const d = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()} ${fmtTime(t)}`; };
+  return `<div class="panel"><h2>問題與建議回報（${list.length}）</h2>${list.length ? `<table class="list"><tbody>${list.map(x => `<tr><td class="small nowrap">${d(x.ts)}</td><td style="white-space:pre-wrap">${esc(x.t)}</td><td class="small muted">${esc(x.p || '')}</td><td><button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">還沒有回饋。</p>'}</div>`;
 }
 
 // ---------------- 停車證 ----------------
@@ -1536,6 +1542,8 @@ async function importRoster(file) {
 // ---------------- 事件 ----------------
 // 擬信催交：照常打開信件程式，稍後記下擬信時間（先讓連結動作完成再重畫）
 document.addEventListener('click', ev => {
+  const fd = ev.target.closest('[data-fbdel]');
+  if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;
   const id = a.dataset.mailed;
   setTimeout(() => update(st => { st.notices = st.notices || {}; st.notices.mail = { ...(st.notices.mail || {}), [id]: Date.now() }; }), 400);
