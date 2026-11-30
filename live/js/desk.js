@@ -1,6 +1,6 @@
 // 大會台
 import { derive, isTeam, matchTitle, POINTS, callText, recallText, absences, fmtTime, parseTables, sideText, gameInvalid, EVENT_ORDER, EVENT_FULL, emptyState, podium, ANN_ORDER, ANN_NAME, dayLabel, callQueue, queueRuns } from './model.js';
-import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, LOCAL, saveHistory, loadHistory, writePaths, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
+import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, LOCAL, saveHistory, loadHistory, writePaths, readPath, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
 import { histKey, entryFromState, mergeHistory, HISTORY } from './history.js';
 import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree } from './ui.js';
 import { parseTimetable, slotOf } from './timetable.js';
@@ -634,7 +634,7 @@ function scoreModal(m) {
     <div class="duel"><div class="n r">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
     ${refLine(m, byBtn)}${byLegend}
-    <div class="pts">${body}</div>
+    <div class="pts">${body}</div>${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
       <span class="small muted">棄權：</span>
@@ -693,7 +693,7 @@ function drawModal() {
   if (modal.kind === 'reset') {
     host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(440px,100%)"><h2>清除比賽紀錄</h2>
       <ul style="padding-left:20px;line-height:1.8;margin:8px 0">
-        <li><b>會清除</b>桌次、開打紀錄、比分、裁判紀錄、點單紀錄、廣播、場控提醒處理紀錄、簽到、決賽抽籤與成績公告，無法復原。建議先下載備份檔。</li>
+        <li><b>會清除</b>桌次、開打紀錄、比分、裁判紀錄、勝方簽名、點單紀錄、廣播、場控提醒處理紀錄、簽到、決賽抽籤與成績公告，無法復原。建議先下載備份檔。</li>
         <li><b>會保留</b>籤表、參賽名單、時間表、點單權限、裁判資料設定、停車證與收據、自訂的場控提醒</li></ul>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-close>取消</button><button class="btn danger-solid" data-reset-ok>確認清除</button></div></div></div>`;
     return;
@@ -1335,9 +1335,29 @@ function viewSetup(s) {
       <ul class="small muted" style="margin:10px 0 0;padding-left:20px;line-height:1.8">
         <li>下載備份檔：存下目前全部資料，每天賽程結束各下載一份</li>
         <li>還原備份檔：用備份檔覆蓋目前全部資料</li>
-        <li>清除比賽紀錄：<b>會清除</b>桌次、比分、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
+        <li>清除比賽紀錄：<b>會清除</b>桌次、比分、勝方簽名、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
         <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>${feedbackPanel(s)}`;
 }
+/** 裁判紀錄區的勝方簽名：完賽後讀一次，存在 sigCache，不跟著即時更新 */
+const sigCache = new Map();
+const sigKey = id => id.replace(/[.#$\[\]\/]/g, '_');
+function sigHtml(m, v) {
+  if (!v) return '<span class="small muted">沒有簽名紀錄</span>';
+  const now = `${m.score[0]}:${m.score[1]}`, diff = v.sc && v.sc !== now;
+  return `<div class="row" style="align-items:flex-end;gap:12px">${v.img ? `<img src="${esc(v.img)}" alt="勝方簽名" class="sigimg">` : '<span class="muted">勝方不在場，未簽名</span>'}
+    <div class="small muted">${esc(v.by || '')} ${v.img ? '簽名' : ''}<br>簽名時比數 ${esc(v.sc || '')}　${fmtTime(v.ts)}　裁判 ${esc(v.ref || '')}${diff ? `<br><b style="color:var(--red)">簽名後比數有改過，目前 ${now}</b>` : ''}</div></div>`;
+}
+function signBox(m) {
+  if (!m.rec.fin) return '';
+  const k = sigKey(m.id);
+  if (!sigCache.has(k)) {
+    sigCache.set(k, undefined);
+    readPath(`sign/${k}`).then(v => { sigCache.set(k, v || null); const el = document.querySelector(`[data-sig="${CSS.escape(k)}"]`); if (el) el.innerHTML = sigHtml(m, v); }).catch(() => sigCache.delete(k));
+  }
+  const v = sigCache.get(k);
+  return `<div class="sigbox"><div class="small muted" style="margin-bottom:4px">勝方簽名</div><div data-sig="${esc(k)}">${v === undefined ? '<span class="small muted">讀取中</span>' : sigHtml(m, v)}</div></div>`;
+}
+
 /** 即時賽程「問題與建議回報」送來的回饋，新的在上面；預設收合，有新回饋時「資料設定」分頁顯示紅點 */
 let fbOpen = false;
 let fbSeen = 0;
@@ -1740,7 +1760,7 @@ document.addEventListener('click', async ev => {
     modal = null; drawModal();
     replaceState({ ...st0, events, m: {}, dlu: {}, calls: [], podium: {}, checkin: {},
       notices: Object.fromEntries(Object.entries({ add: n.add, edit: n.edit, del: n.del }).filter(([, v]) => v)) });
-    writePaths({ olu: null, nudge: null }).catch(() => {});
+    sigCache.clear(); writePaths({ olu: null, nudge: null, sign: null }).catch(() => {});
     syncHistory();
     render(); toast('已清除比賽紀錄');
   }
@@ -1749,7 +1769,7 @@ document.addEventListener('click', async ev => {
     const keep = $('#wipe-staff') && $('#wipe-staff').checked, keepPark = $('#wipe-park') && $('#wipe-park').checked, st0 = getState();
     modal = null; drawModal();
     replaceState({ ...emptyState(), ...(keep ? { staff: st0.staff || [], staffOrg: st0.staffOrg || {}, refOpt: st0.refOpt || {} } : {}), ...(keepPark ? { parking: st0.parking || {}, receipt: st0.receipt || {} } : {}) });
-    writePaths({ teamacl: null, myteams: null, olu: null, nudge: null }).catch(() => {});
+    sigCache.clear(); writePaths({ teamacl: null, myteams: null, olu: null, nudge: null, sign: null }).catch(() => {});
     if (!keep && st0.refcode) setRefCode(null).catch(() => {});
     render(); toast('已清除全部資料');
   }

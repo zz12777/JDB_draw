@@ -726,3 +726,9 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 /* 新項目的紅點（大會台分頁、收合的區塊） */
 .ndot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-left: 5px; vertical-align: top; }
 #sc-note .bct { margin-left: 8px; }
+/* 勝方簽名 */
+.sigpad { display: block; width: 100%; height: 180px; border: 2px dashed var(--line); border-radius: 10px; background: #fff; touch-action: none; }
+.signsum td { padding: 4px 8px; }
+.signsum td.c { text-align: center; }
+.sigbox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sigimg { height: 70px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }

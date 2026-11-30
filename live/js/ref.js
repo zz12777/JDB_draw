@@ -1,12 +1,13 @@
 // 裁判頁：輸入姓名、選球桌、記錄每局比分、回報未到
 import { derive, sideText, EVENT_FULL, POINTS, gameInvalid, gameWinner, fmtTime } from './model.js';
-import { getState, subscribe, updateMatch, onAuth, refUnlock, LOCAL } from './store.js';
+import { getState, subscribe, updateMatch, onAuth, refUnlock, writePaths, LOCAL } from './store.js';
 import { esc, $, $$, icon, toast, tableMap, header, lineName, whenFree } from './ui.js';
 
 const NAME_KEY = 'jdb-ref-name';
 let name = localStorage.getItem(NAME_KEY) || '';
 let table = null, point = null, swapAsk = false;
 let curMid = null; // 正在記錄的場次：大會判棄權或完賽後，用來顯示通知
+let signing = null; // 比賽結束後的勝方簽名：{ mid }，簽名時背景更新不重畫，避免簽名被清掉
 let D = null;
 // 裁判密碼：輸入一次就記在這台手機，大會台更換密碼後才要重新輸入
 const PASS_KEY = 'jdb-ref-pass';
@@ -26,6 +27,7 @@ function render() {
   const tip = inLine ? `<div class="alertbox" style="margin-bottom:10px">目前是 LINE 內建瀏覽器，請按右下角「⋯」→「以瀏覽器開啟」。</div>` : '';
   $('#main').innerHTML = tip + (needPass(s) || !name ? viewName(s) : table == null ? viewTables(s) : viewMatch());
   if (name && table != null) refresh();
+  initPad();
 }
 
 function viewName(s) {
@@ -51,6 +53,7 @@ function viewMatch() {
   }
   const m = x.m;
   curMid = m.id;
+  if (signing && signing.mid === m.id) return signView(m, back);
   const lu = m.rec.lineup || {};
   const an = sideText(m.A, m.team), bn = sideText(m.B, m.team);
   const head = `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌</h2><span class="spacer"></span>${back}</div>
@@ -97,6 +100,49 @@ function viewMatch() {
     <p id="msg" class="small"></p>
     <button class="btn yellow" data-done style="width:100%;justify-content:center;padding:10px">${icon('check')}${m.team ? '本點結束' : '本場結束'}</button></div>${absentPanel(m.team ? point : null)}${swapPanel}`;
 }
+/** 勝方簽名：比照紙本，比賽結束後請勝方確認比分並簽名 */
+function signView(m, back) {
+  const r = m.result, w = r.winner, lu = m.rec.lineup || {};
+  const an = sideText(m.A, m.team), bn = sideText(m.B, m.team), wn = w === 'a' ? an : bn;
+  const rows = m.team
+    ? r.pts.map((p, i) => p.winner ? `<tr><td>第${'一二三四五'[i]}點</td><td>${esc(lineName(lu.a, i))}</td><td class="c"><b>${p.a}:${p.b}</b></td><td>${esc(lineName(lu.b, i))}</td></tr>` : '').join('')
+    : (m.rec.g || []).filter(g => g && g[0] !== '' && g[0] != null).map((g, i) => `<tr><td>第${'一二三四五'[i]}局</td><td></td><td class="c"><b>${esc(g[0])}:${esc(g[1])}</b></td><td></td></tr>`).join('');
+  return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌　勝方簽名</h2><span class="spacer"></span>${back}</div>
+    <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
+    <div class="duel"><div class="n r">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="n">${two(bn)}</div></div>
+    <table class="list small signsum"><tbody>${rows}</tbody></table>
+    <p style="margin:12px 0 6px">請 <b>${esc(wn)}</b> 確認比分後簽名</p>
+    <canvas id="sig" class="sigpad"></canvas>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" data-sigback>返回修改比分</button><span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
+}
+/** 簽名板：手指或滑鼠畫線 */
+function initPad() {
+  const c = $('#sig'); if (!c || c.dataset.ready) return;
+  c.dataset.ready = '1';
+  const w = c.clientWidth, h = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
+  c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d'); g.scale(k, k); g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#14233b';
+  let down = false;
+  const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y + 0.1); g.stroke(); c.dataset.ink = '1'; e.preventDefault(); });
+  c.addEventListener('pointermove', e => { if (!down) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); e.preventDefault(); });
+  const up = () => { down = false; };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+}
+/** 簽名縮成小張的 PNG，存進資料庫 sign/場次 */
+function sigImage() {
+  const c = $('#sig'), o = document.createElement('canvas'), W = 360;
+  o.width = W; o.height = Math.round(W * c.height / c.width);
+  const g = o.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, o.width, o.height); g.drawImage(c, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+/** 記下完賽並離開球桌 */
+function finishMatch(x) {
+  updateMatch(x.m.id, r => { r.fin = Date.now(); delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
+  signing = null; table = null; point = null; saveLast(); render(); toast('比賽結束，紀錄已儲存'); window.scrollTo(0, 0);
+}
+
 /** 只更新數字與提示，不重畫輸入框 */
 function refresh() {
   const x = D.tables.get(table);
@@ -152,7 +198,7 @@ document.addEventListener('click', ev => {
     });
     swapAsk = false; render(); toast(why ? '已通知大會台' : '已取消請求');
   }
-  else if ('back' in d) { table = null; point = null; curMid = null; saveLast(); render(); }
+  else if ('back' in d) { table = null; point = null; curMid = null; signing = null; saveLast(); render(); }
   else if ('done' in d) {
     // 團體賽按「本點結束」回到這一桌的選點頁面，個人賽按「本場結束」回到球桌列表
     document.activeElement && document.activeElement.blur();
@@ -160,9 +206,23 @@ document.addEventListener('click', ev => {
     // 比賽已分出勝負：記下完賽，這場離開球桌、晉級者自動帶到下一場
     const over = x && (x.m.team ? x.m.result.done : !!x.m.result.winner);
     if (x && !otherRef(x.m)) updateMatch(x.m.id, r => claim(r));
-    if (over) updateMatch(x.m.id, r => { r.fin = Date.now(); delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
-    if (!(x && x.m.team) || over) { table = null; saveLast(); }
+    // 分出勝負：先請勝方確認比分並簽名，送出後才記下完賽
+    if (over) { signing = { mid: x.m.id }; point = null; render(); window.scrollTo(0, 0); return; }
+    if (!(x && x.m.team)) { table = null; saveLast(); }
     point = null; render(); toast(over ? '比賽結束，紀錄已儲存' : '紀錄已儲存'); window.scrollTo(0, 0);
+  }
+  else if ('sigclear' in d) { const c = $('#sig'); if (c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); delete c.dataset.ink; } }
+  else if ('sigback' in d) { signing = null; render(); }
+  else if ('sigok' in d || 'sigskip' in d) {
+    const x = D.tables.get(table); if (!x || !signing) return;
+    const skip = 'sigskip' in d, c = $('#sig');
+    if (!skip && !(c && c.dataset.ink)) { toast('請勝方簽名'); return; }
+    if (skip && !confirm('勝方不在場，不簽名直接送出？')) return;
+    const m = x.m, w = m.result.winner;
+    const rec = { sc: `${m.score[0]}:${m.score[1]}`, by: sideText(w === 'a' ? m.A : m.B, m.team) || '', ref: name, ts: Date.now() };
+    if (skip) rec.skip = 1; else rec.img = sigImage();
+    t.disabled = true;
+    writePaths({ [`sign/${m.id.replace(/[.#$\[\]\/]/g, '_')}`]: rec }).then(() => finishMatch(x)).catch(err => { t.disabled = false; toast(`簽名沒有存到：${err.message || err}`); });
   }
   else if ('points' in d) { point = null; render(); }
   else if (d.point) { point = Number(d.point); render(); }
@@ -208,6 +268,7 @@ subscribe(whenFree((s, local) => {
   D = derive(s);
   const a = document.activeElement;
   const x = table != null ? D.tables.get(table) : null;
+  if (signing && x && x.m.id === signing.mid) return; // 簽名中不重畫
   if (a && a.dataset && a.dataset.g && !(x && otherRef(x.m))) refresh(); else if (!(a && (a.id === 'rn' || a.id === 'rp'))) render();
 }));
 // 手機的「上一頁」：留在裁判紀錄區，改成回到上一層（選點 → 球桌 → 球桌列表），避免直接跳出瀏覽器

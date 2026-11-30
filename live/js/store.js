@@ -144,6 +144,8 @@ export function setRefCode(code) {
 }
 /** 直接寫入資料庫的幾個位置（線上點單權限等不屬於畫面狀態的資料） */
 export function writePaths(up) { return remote.write(up); }
+/** 讀一次資料庫的某個路徑（例如勝方簽名，不跟著即時更新） */
+export function readPath(path) { return remote.read ? remote.read(path) : Promise.resolve(null); }
 /** 線上點單與權限用的隊伍代號：項目|隊名，去掉資料庫不允許的字元 */
 export const teamKey = (ev, team) => `${ev}|${team}`.replace(/[.#$\[\]\/]/g, '_');
 export const mailKey = email => String(email || '').trim().toLowerCase().replace(/\./g, ',');
@@ -195,6 +197,7 @@ function localRemote() {
   push();
   return {
     stamp: () => Date.now(),
+    async read(path) { let n = load(); for (const k of path.split('/')) { n = n && n[k]; } return n ?? null; },
     async write(up) {
       const t = load();
       for (const [path, v] of Object.entries(up)) {
@@ -263,6 +266,7 @@ async function sdkRemote() {
   return {
     stamp: () => db.serverTimestamp(),
     write: up => db.update(db.ref(database, ROOT), up),
+    read: async path => (await db.get(at(path))).val(),
     setHistory: (key, v) => db.set(db.ref(database, `history/${key}`), v),
   };
 }
