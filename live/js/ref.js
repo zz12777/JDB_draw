@@ -8,6 +8,7 @@ let name = localStorage.getItem(NAME_KEY) || '';
 let table = null, point = null, swapAsk = false;
 let curMid = null; // 正在記錄的場次：大會判棄權或完賽後，用來顯示通知
 let signing = null; // 比賽結束後的勝方簽名：{ mid }，簽名時背景更新不重畫，避免簽名被清掉
+const sigBack = {};  // 按「返回修改比分」時的比分；比分沒改就不再自動跳出簽名
 let D = null;
 // 裁判密碼：輸入一次就記在這台手機，大會台更換密碼後才要重新輸入
 const PASS_KEY = 'jdb-ref-pass';
@@ -111,11 +112,13 @@ function signView(m, back) {
     <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
     <div class="duel"><div class="n r">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="n">${two(bn)}</div></div>
     <table class="list small signsum"><tbody>${rows}</tbody></table>
-    <p style="margin:12px 0 6px">請 <b>${esc(wn)}</b> 確認比分後簽名</p>
+    <p style="margin:12px 0 6px;font-size:17px">請裁判讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
     <canvas id="sig" class="sigpad"></canvas>
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" data-sigback>返回修改比分</button><span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
 }
+/** 比分的指紋：各局、各點比分改了就不同 */
+const scKey = m => JSON.stringify(m.team ? (m.rec.pts || []).map(p => (p || {}).g || []) : (m.rec.g || []));
 /** 簽名板：手指或滑鼠畫線 */
 function initPad() {
   const c = $('#sig'); if (!c || c.dataset.ready) return;
@@ -150,6 +153,15 @@ function refresh() {
   if (!x) return;
   const m = x.m;
   if (tot) tot.textContent = `${m.score[0]} : ${m.score[1]}`;
+  // 分出勝負就直接進入簽名：個人賽有勝方、團體賽有一隊贏到三點
+  const over = m.team ? m.result.done : !!m.result.winner;
+  if (over && !signing && !otherRef(m) && sigBack[m.id] !== scKey(m)) {
+    document.activeElement && document.activeElement.blur();
+    signing = { mid: m.id }; point = null;
+    updateMatch(m.id, r => claim(r));
+    setTimeout(() => { render(); window.scrollTo(0, 0); }, 0);
+    return;
+  }
   if (m.team && point == null) return;
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
   [0, 1, 2, 3, 4].forEach(gi => {
@@ -212,7 +224,7 @@ document.addEventListener('click', ev => {
     point = null; render(); toast(over ? '比賽結束，紀錄已儲存' : '紀錄已儲存'); window.scrollTo(0, 0);
   }
   else if ('sigclear' in d) { const c = $('#sig'); if (c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); delete c.dataset.ink; } }
-  else if ('sigback' in d) { signing = null; render(); }
+  else if ('sigback' in d) { const x = D.tables.get(table); if (x) sigBack[x.m.id] = scKey(x.m); signing = null; render(); }
   else if ('sigok' in d || 'sigskip' in d) {
     const x = D.tables.get(table); if (!x || !signing) return;
     const skip = 'sigskip' in d, c = $('#sig');
