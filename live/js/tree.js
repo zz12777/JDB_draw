@@ -23,7 +23,7 @@ export function bracketSvg(matches, team, opt = {}) {
   (function lay(m) {
     const kids = m.src.map((s, i) => {
       if (s.pos != null) { const y = row++ * RH + RH / 2 + 4; leaves.push({ y, side: i ? m.B : m.A }); return { x: NAME, y }; }
-      const c = byNum.get(s.ref); lay(c); return { x: X(c), y: pos.get(c.num).y };
+      const c = byNum.get(s.ref); lay(c); return { x: X(c), y: pos.get(c.num).y, adv: !!c.winner };
     });
     pos.set(m.num, { y: (kids[0].y + kids[1].y) / 2, kids });
   })(root);
@@ -32,9 +32,11 @@ export function bracketSvg(matches, team, opt = {}) {
     const p = pos.get(m.num), x = X(m);
     const show = m.status !== 'wait' && m.status !== 'ready';
     p.kids.forEach((k, i) => {
-      const d = `M${k.x} ${k.y}H${x}V${p.y}`;
       const win = m.winner === (i ? 'b' : 'a');
-      (win ? thick : svg).push(`<path d="${d}" class="${win ? 'w' : 'l'}"/>`);
+      // 上一場的勝方已經晉級：先把橫線畫粗，這場打完再把直線也畫粗
+      if (win) thick.push(`<path d="M${k.x} ${k.y}H${x}V${p.y}" class="w"/>`);
+      else if (k.adv) { svg.push(`<path d="M${x} ${k.y}V${p.y}" class="l"/>`); thick.push(`<path d="M${k.x} ${k.y}H${x}" class="w"/>`); }
+      else svg.push(`<path d="M${k.x} ${k.y}H${x}V${p.y}" class="l"/>`);
       // 比數放在晉級線的右邊，上方的人在線上、下方的人在線下
       if (show) svg.push(`<text x="${x + 6}" y="${i ? p.y + 15 : p.y - 5}" class="sc ${win ? 'b' : ''}">${m.score[i]}</text>`);
     });

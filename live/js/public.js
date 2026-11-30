@@ -179,7 +179,7 @@ function viewSearch(s, key) {
   return `${pills}${fol}<div class="panel"><h2>「${esc(key)}」的場次（${list.length}）</h2>
     ${list.length ? `<table class="list srch"><tbody>${list.map(m => `<tr class="click" data-mid="${esc(m.id)}"><td class="sev"><b>${m.ev}</b><span class="nw">${esc(m.no)}</span></td>
       <td><div class="snm ${m.team ? 'st' : 'si'}">${sideCell(m, m.A)}<span class="vs">vs</span>${sideCell(m, m.B)}</div></td>
-      <td class="swh">${shown(m) ? `<b>${m.score[0]}:${m.score[1]}</b><br>` : ''}${m.status === 'playing' ? `<span class="tchip">第 ${m.tables.join('、')} 桌</span>` : `<span class="small">${when(m)}</span>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">查無相關場次。</p>'}</div>`;
+      <td class="swh">${shown(m) ? `<b>${m.score[0]}:${m.score[1]}</b><br>` : ''}${m.status === 'playing' ? `<span class="tchip">第 ${m.tables.join('、')} 桌</span>` : m.status === 'done' || m.status === 'reported' ? '' : `<span class="small">${when(m)}</span>`}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">查無相關場次。</p>'}</div>`;
 }
 
 /** 單場明細：個人賽各局比分；團體賽各點選手與比分（開賽後才顯示排點） */
