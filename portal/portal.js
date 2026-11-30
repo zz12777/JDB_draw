@@ -129,7 +129,8 @@ function adminPanel() {
 // 上傳圖片後，在圓形範圍內拖曳移動、調整大小，存成各頁的標誌與分頁圖示
 const D = 300; // 編輯畫布大小
 const cr = { img: null, zoom: 1, x: 0, y: 0, bg: '#ffffff', saved: null };
-db.onValue(db.ref(database, 'branding'), s => { cr.saved = s.val(); if (!cr.img) render(); }, () => {});
+// 用 REST 讀一次，不開即時連線（首頁訪客不佔同時連線數）
+fetch(`${FIREBASE.databaseURL}/branding.json`).then(r => (r.ok ? r.json() : null)).then(v => { cr.saved = v; if (!cr.img) render(); }).catch(() => {});
 
 /** 調整視覺的彈出視窗 */
 function drawBrand() {
@@ -233,7 +234,7 @@ document.addEventListener('click', async ev => {
   if ('vcancel' in d) { cr.img = null; drawBrand(); return; }
   if ('vsave' in d) {
     const b = { logo: exportImg(360, 'image/webp'), icon: exportImg(64, 'image/png') };
-    try { await db.set(db.ref(database, 'branding'), b); cr.img = null; refreshBrand(b); drawBrand(); render(); toast('新版視覺已套用'); }
+    try { await db.set(db.ref(database, 'branding'), b); cr.saved = b; cr.img = null; refreshBrand(b); drawBrand(); render(); toast('新版視覺已套用'); }
     catch (err) { toast(/permission/i.test(err.message) ? '儲存失敗：資料庫規則尚未更新' : `儲存失敗：${err.message}`); }
     return;
   }
