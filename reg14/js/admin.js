@@ -182,16 +182,29 @@ let qaDraft = null; // 編輯中的 Q&A
 function viewQa(st) {
   const s = st.settings;
   if (!qaDraft) qaDraft = JSON.parse(JSON.stringify(s.qa || []));
-  return `<div class="panel"><h2>報名 Q&amp;A</h2><p class="small muted" style="margin:0 0 10px">顯示在報名頁下方，預設收合；報名者點問題才看到回答。</p>
+  return `<div class="panel"><h2>報名 Q&amp;A</h2><p class="small muted" style="margin:0 0 10px">顯示在報名頁的 Q&amp;A 分頁，報名者點問題才看到回答。</p>
     ${qaDraft.map((x, i) => `<div class="ebox" data-qi="${i}"><div class="row"><b>Q${i + 1}</b><span class="spacer"></span><button class="btn ghost sm" data-qup="${i}" ${i ? '' : 'disabled'} aria-label="上移">${icon('chevup')}</button><button class="btn ghost sm" data-qdown="${i}" ${i < qaDraft.length - 1 ? '' : 'disabled'} aria-label="下移">${icon('chevdown')}</button><button class="btn ghost sm danger" data-qdel="${i}">${icon('trash')}刪除</button></div>
       <label>問題<input data-qf="q" value="${esc(x.q)}"></label><label style="margin-top:6px">回答<textarea data-qf="a" rows="3">${esc(x.a)}</textarea></label></div>`).join('')}
     <button class="btn ghost sm" data-qadd>${icon('plus')}新增問題</button>
     <h3>其他問題的聯絡方式</h3>
     <div class="grid4"><label>聯絡信箱<select data-qmail>${MAILS.map(([m, t]) => `<option value="${m}" ${s.contactMail === m ? 'selected' : ''}>${t}（${m}）</option>`).join('')}</select></label><label>臉書粉專網址<input data-qfb value="${esc(s.fbUrl)}"></label></div>
     <p class="small muted">報名頁會顯示：其他問題請來信 ${esc(s.contactMail)}，或私訊臉書粉專。</p>
-    <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-qsave>${icon('check')}儲存 Q&amp;A</button></div></div>`;
+    <p class="small muted" id="qastat" style="margin:10px 0 0;text-align:right">修改後自動儲存</p></div>`;
 }
-function readQa() { $$('[data-qi]').forEach(box => { const x = qaDraft[Number(box.dataset.qi)]; x.q = $('[data-qf="q"]', box).value.trim(); x.a = $('[data-qf="a"]', box).value.trim(); }); }
+/** Q&A 自動儲存：打字停 0.6 秒後存；新增、刪除、排序馬上存 */
+let qaTimer = 0;
+function saveQa(now, noRead) {
+  clearTimeout(qaTimer);
+  const go = () => {
+    if (!qaDraft || !$('[data-qmail]')) return;
+    if (!noRead) readQa();
+    const list = qaDraft.filter(x => x.q).map(x => ({ ...x })), mail = $('[data-qmail]').value, fb = $('[data-qfb]').value.trim();
+    update(n => { n.settings.qa = list; n.settings.contactMail = mail; n.settings.fbUrl = fb; });
+    const el = $('#qastat'); if (el) { const d = new Date(); el.textContent = `已自動儲存 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  };
+  if (now) go(); else qaTimer = setTimeout(go, 600);
+}
+function readQa() { if (!qaDraft) return; $$('[data-qi]').forEach(box => { const x = qaDraft[Number(box.dataset.qi)]; x.q = $('[data-qf="q"]', box).value.trim(); x.a = $('[data-qf="a"]', box).value.trim(); }); }
 
 // ---------------- 設定 ----------------
 let showHist = false;
@@ -313,9 +326,8 @@ document.addEventListener('click', ev => {
   else if ('archive' in d) { if (!confirm('把目前的名額、費用、期程存成今年的往年紀錄？')) return; update(n => { const s = n.settings; const rec = { edition: s.edition, year: Number((s.dates[0] || '').slice(0, 4)) || 0, dates: s.dates.slice(), events: JSON.parse(JSON.stringify(s.events)), parkingPrice: s.parkingPrice, timeline: { ...s.timeline }, notes: [] }; s.history = (s.history || []).filter(h => h.edition !== s.edition).concat(rec); }); toast('已存到往年紀錄'); }
   else if (d.usehist) { const h = (st.settings.history || []).find(x => x.edition === d.usehist); if (h && confirm(`套用${h.edition}的名額、費用與各項目限制，期程依今年比賽第一天推算？`)) { update(n => { EVENTS.forEach(ev => { if (h.events[ev]) n.settings.events[ev] = { ...h.events[ev] }; }); if (h.parkingPrice) n.settings.parkingPrice = h.parkingPrice; const tl = timelineFrom(n.settings.dates[0]); if (tl) n.settings.timeline = tl; }); showHist = false; render(); toast('已套用，期程依今年比賽第一天推算'); } }
   else if ('qadd' in d) { readQa(); qaDraft.push({ id: Math.random().toString(36).slice(2, 8), q: '', a: '' }); render(); }
-  else if (d.qdel) { readQa(); qaDraft.splice(Number(d.qdel), 1); render(); }
-  else if (d.qup || d.qdown) { readQa(); const i = Number(d.qup || d.qdown), j = d.qup ? i - 1 : i + 1; [qaDraft[i], qaDraft[j]] = [qaDraft[j], qaDraft[i]]; render(); }
-  else if ('qsave' in d) { readQa(); const list = qaDraft.filter(x => x.q); update(n => { n.settings.qa = list; n.settings.contactMail = $('[data-qmail]').value; n.settings.fbUrl = $('[data-qfb]').value.trim(); }); qaDraft = null; toast('已儲存 Q&A'); }
+  else if (d.qdel) { readQa(); qaDraft.splice(Number(d.qdel), 1); saveQa(true, true); render(); }
+  else if (d.qup || d.qdown) { readQa(); const i = Number(d.qup || d.qdown), j = d.qup ? i - 1 : i + 1; [qaDraft[i], qaDraft[j]] = [qaDraft[j], qaDraft[i]]; saveQa(true, true); render(); }
 });
 document.addEventListener('change', ev => { if (ev.target.matches('[data-role]')) { role = ev.target.value; try { localStorage.setItem(ROLE_KEY, role); } catch (e) { /* 無痕 */ } render(); } });
 let composing = false;
@@ -325,5 +337,7 @@ document.addEventListener('input', ev => { if (ev.target.id === 'sq' && !composi
 function search(el) { sheet.q = el.value; const pos = el.selectionStart; render(); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); }
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && detail) { detail = null; drawDetail(); } });
 // 有人在打字（設定、備註）時，其他分頁的更新先不重畫
+document.addEventListener('input', ev => { if (tab === 'qa' && ev.target.closest('[data-qi], [data-qfb]')) saveQa(); });
+document.addEventListener('change', ev => { if (tab === 'qa' && ev.target.matches('[data-qmail]')) saveQa(true); });
 subscribe(() => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.id !== 'sq') return; render(); });
 render();
