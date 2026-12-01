@@ -105,13 +105,14 @@ function viewMatch() {
 function signView(m, back) {
   const r = m.result, w = r.winner, lu = m.rec.lineup || {};
   const an = sideText(m.A, m.team), bn = sideText(m.B, m.team), wn = w === 'a' ? an : bn;
+  // 各局（團體賽各點）比分對齊在雙方名字下方
+  const row = (a, b, wa) => `<div class="sgr"><div class="${wa === 'a' ? 'w' : ''}">${a}</div><div class="muted">:</div><div class="${wa === 'b' ? 'w' : ''}">${b}</div></div>`;
   const rows = m.team
-    ? r.pts.map((p, i) => p.winner ? `<tr><td>第${'一二三四五'[i]}點</td><td>${esc(lineName(lu.a, i))}</td><td class="c"><b>${p.a}:${p.b}</b></td><td>${esc(lineName(lu.b, i))}</td></tr>` : '').join('')
-    : (m.rec.g || []).filter(g => g && g[0] !== '' && g[0] != null).map((g, i) => `<tr><td>第${'一二三四五'[i]}局</td><td></td><td class="c"><b>${esc(g[0])}:${esc(g[1])}</b></td><td></td></tr>`).join('');
+    ? r.pts.map((p, i) => (p.winner ? row(`<span class="small muted">${esc(lineName(lu.a, i))}</span> ${p.a}`, `${p.b} <span class="small muted">${esc(lineName(lu.b, i))}</span>`, p.winner) : '')).join('')
+    : (m.rec.g || []).filter(g => g && g[0] !== '' && g[0] != null).map(g => row(esc(g[0]), esc(g[1]), Number(g[0]) > Number(g[1]) ? 'a' : 'b')).join('');
   return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌　勝方簽名</h2><span class="spacer"></span>${back}</div>
     <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
-    <div class="duel"><div class="n r">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="n">${two(bn)}</div></div>
-    <table class="list small signsum"><tbody>${rows}</tbody></table>
+    <div class="sgt"><div class="sgh"><div class="gname ${w === 'a' ? 'win' : 'lost'}">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="gname ${w === 'b' ? 'win' : 'lost'}">${two(bn)}</div></div>${rows}</div>
     <p style="margin:12px 0 6px;font-size:17px">請裁判讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
     <canvas id="sig" class="sigpad"></canvas>
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>

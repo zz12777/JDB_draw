@@ -222,16 +222,16 @@ export function refOf(m, t) {
  * 管理頁面共用的「切換系統」：首頁、抽籤系統、大會台，目前所在的那個加底線。
  * root：從本頁到網站根目錄的相對路徑
  */
-export function sysNav(cur, root) {
+export function sysNav(cur, root, blank = false) {
   // 大會台和抽籤系統不會同時使用，大會台不放抽籤系統的連結
   const items = [['home', '首頁', ''], ['draw', '抽籤系統', 'draw/'], ['desk', '大會台', 'live/desk.html']].filter(([k]) => !(cur === 'desk' && k === 'draw'));
-  return `<nav class="top-nav" aria-label="切換系統">${items.map(([k, t, p]) => `<a class="${k === cur ? 'on' : ''}" href="${root}${p}">${t}</a>`).join('')}</nav>`;
+  return `<nav class="top-nav" aria-label="切換系統">${items.map(([k, t, p]) => `<a class="${k === cur ? 'on' : ''}" href="${root}${p}"${blank && k !== cur ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`).join('')}</nav>`;
 }
 /** 標題列。opt.nav：要顯示切換系統時填目前系統；links：本頁專用連結；opt.account：登出按鈕 */
 export function header(state, role, links = [], opt = {}) {
   const group = list => (list.length ? `<div class="top-group">${list.join('')}</div>` : '');
   return `<img src="img/logo.png" alt="" data-brand><div><h1>${esc(state.title || '交大盃')}</h1><div class="sub">${esc(state.edition || '')}${role ? `　${role}` : ''}</div></div>
-    <span class="spacer"></span><div class="top-actions">${opt.nav ? sysNav(opt.nav, '../') : ''}${group([...(opt.extra ? [opt.extra] : []), ...links.map(l => `<a href="${l[1]}${location.search}">${l[0]}</a>`)])}${group(opt.account ? [opt.account] : [])}</div>`;
+    <span class="spacer"></span><div class="top-actions">${opt.nav ? sysNav(opt.nav, '../', opt.newTab) : ''}${group([...(opt.extra ? [opt.extra] : []), ...links.map(l => `<a href="${l[1]}${location.search}"${opt.newTab ? ' target="_blank" rel="noopener"' : ''}>${l[0]}</a>`)])}${group(opt.account ? [opt.account] : [])}</div>`;
 }
 export { EVENT_FULL };
 

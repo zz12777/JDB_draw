@@ -732,3 +732,14 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 .signsum td.c { text-align: center; }
 .sigbox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .sigimg { height: 70px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+/* 勝方簽名：比分對齊在雙方名字下方 */
+.sgt { margin: 8px 0 4px; }
+.sgh, .sgr { display: grid; grid-template-columns: 1fr 3.5em 1fr; gap: 8px; align-items: center; text-align: center; }
+.sgh .s { font-size: 26px; font-weight: 700; color: var(--blue); white-space: nowrap; }
+.sgh .gname { padding: 6px; font-weight: 700; }
+.gname.lost { color: #a3abb8; font-weight: 400; }
+.sgr { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
+.sgr .w { font-weight: 700; }
+/* 已完賽卡片：勝方黃框，敗方變淡 */
+.mc.done .sd.win { background: var(--yellow-soft); border: 1.5px solid var(--yellow); border-radius: 6px; padding: 1px 4px; margin: 1px -5px; }
+.mc.done .sd:not(.win) .nm, .mc.done .sd:not(.win) .sc { color: #a3abb8; }

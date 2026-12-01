@@ -38,7 +38,7 @@ function render() {
   const s = getState();
   D = derive(withOnline(s));
   paperSet = paperTeams(s);
-  $('#top').innerHTML = header(s, '大會台', [['即時賽程', './'], ['裁判紀錄區', 'ref.html'], ['簽到處', 'checkin.html']], { nav: 'desk', account: auth.cloud && auth.user ? `<a href="#" data-signout title="${esc(auth.user)}">登出</a>` : '' });
+  $('#top').innerHTML = header(s, '大會台', [['即時賽程', './'], ['裁判紀錄區', 'ref.html'], ['簽到處', 'checkin.html']], { nav: 'desk', newTab: true, account: auth.cloud && auth.user ? `<a href="#" data-signout title="${esc(auth.user)}">登出</a>` : '' });
   if (auth.cloud && !auth.isAdmin) { $('#tabs').innerHTML = ''; $('#main').innerHTML = viewLogin(); return; }
   const hands = D ? handovers(s) : [];
   // 新的裁判更換：在任何分頁都跳出提醒
@@ -637,10 +637,10 @@ function scoreModal(m) {
     <div class="pts">${body}</div>${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
-      <span class="small muted">棄權：</span>
+      ${m.status === 'done' ? '' : `<span class="small muted">棄權：</span>
       <button class="btn ghost sm" data-wo="b" ${dis}>${esc(sideText(m.A, m.team))} 棄權</button>
       <button class="btn ghost sm" data-wo="a" ${dis}>${esc(sideText(m.B, m.team))} 棄權</button>
-      ${m.rec.wo ? `<button class="btn ghost sm" data-wo="" ${dis}>取消棄權</button>` : ''}
+      ${m.rec.wo ? `<button class="btn ghost sm" data-wo="" ${dis}>取消棄權</button>` : ''}`}
       <span class="spacer"></span>
       ${m.status === 'done' ? '<span class="small muted">已完賽</span>' : `<button class="btn yellow" data-confirm id="sc-confirm">${icon('check')}結束本場</button>`}
     </div></div>`;
@@ -1345,7 +1345,7 @@ function sigHtml(m, v) {
   if (!v) return '<span class="small muted">沒有簽名紀錄</span>';
   const now = `${m.score[0]}:${m.score[1]}`, diff = v.sc && v.sc !== now;
   return `<div class="row" style="align-items:flex-end;gap:12px">${v.img ? `<img src="${esc(v.img)}" alt="勝方簽名" class="sigimg">` : '<span class="muted">勝方不在場，未簽名</span>'}
-    <div class="small muted">${esc(v.by || '')} ${v.img ? '簽名' : ''}<br>簽名時比數 ${esc(v.sc || '')}　${fmtTime(v.ts)}　裁判 ${esc(v.ref || '')}${diff ? `<br><b style="color:var(--red)">簽名後比數有改過，目前 ${now}</b>` : ''}</div></div>`;
+    ${diff ? `<div class="small"><b style="color:var(--red)">簽名時比數 ${esc(v.sc)}，之後改為 ${now}</b></div>` : ''}</div>`;
 }
 function signBox(m) {
   if (!m.rec.fin) return '';
