@@ -740,6 +740,7 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 .gname.lost { color: #a3abb8; font-weight: 400; }
 .sgr { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
 .sgr .w { font-weight: 700; }
-/* 已完賽卡片：勝方黃框，敗方變淡 */
-.mc.done .sd.win { background: var(--yellow-soft); border: 1.5px solid var(--yellow); border-radius: 6px; padding: 1px 4px; margin: 1px -5px; }
-.mc.done .sd:not(.win) .nm, .mc.done .sd:not(.win) .sc { color: #a3abb8; }
+/* 成績視窗：勝方黃框，敗方變淡 */
+.scduel .gname { padding: 4px 10px; }
+.scduel .n.r.gname { justify-self: end; }
+.scduel .n.gname:not(.r) { justify-self: start; }

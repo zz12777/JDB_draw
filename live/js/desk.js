@@ -631,7 +631,7 @@ function scoreModal(m) {
     body = block('x', m.rec.g || [], '各局比分', '', '', '', true);
   }
   return `<div class="modal"><div class="row"><h2>${EVENT_FULL[m.ev]} ${esc(m.no)}　成績</h2>${chip(m)}${m.status === 'playing' && m.tables.length ? `<span class="small muted">第 ${m.tables.join('、')} 桌</span>` : ''}<span class="spacer"></span><button class="btn ghost sm" data-close aria-label="關閉" title="關閉">${icon('close')}</button></div>
-    <div class="duel"><div class="n r">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
+    <div class="duel scduel"><div class="n r gname" id="sc-na">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n gname" id="sc-nb">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
     ${refLine(m, byBtn)}${byLegend}
     <div class="pts">${body}</div>${signBox(m)}
@@ -650,6 +650,8 @@ function refreshScore() {
   const m = D.byId.get(modal.mid);
   if (!m) return;
   $('#sc-total').textContent = `${m.score[0]} : ${m.score[1]}`;
+  // 分出勝負：勝方黃框、敗方變淡（和勝方簽名畫面一樣）
+  [['a', '#sc-na'], ['b', '#sc-nb']].forEach(([k, q]) => { const el = $(q); if (el) { el.classList.toggle('win', m.winner === k); el.classList.toggle('lost', !!m.winner && m.winner !== k); } });
   if (m.team) m.result.pts.forEach((r, i) => { const el = $(`[data-res="${i}"]`); if (el) el.textContent = r.a + r.b ? `${r.a}:${r.b}` : ''; });
   else { const el = $('[data-res="x"]'); if (el) el.textContent = m.score[0] + m.score[1] ? `${m.score[0]}:${m.score[1]}` : ''; }
   $$('input.g').forEach(inp => {
@@ -1458,7 +1460,7 @@ function parkPanel(s) {
     <p class="small muted">匯入繳費表單回應，帶入各單位的停車證張數。賽前透過粉專追加停車證的單位、要收據的單位，可直接在表格增減與填寫。會依校名自動帶入簽到處。</p>
     <div class="row" style="margin-bottom:8px"><label class="btn ghost sm">${icon('upload')}匯入繳費表單<input type="file" accept=".xlsx,.csv" hidden data-payimp></label></div>
     <table class="list"><thead><tr><th>單位</th><th style="width:100px">停車證</th><th style="width:70px">收據</th><th>備註</th><th style="width:50px"></th></tr></thead><tbody>
-    ${units.map(u => { const r = rc[u] || {}; return `<tr><td>${esc(u)}</td><td><input type="number" min="0" style="width:70px" data-parkn="${esc(u)}" value="${Number(park[u]) || 0}"></td>
+    ${units.map(u => { const r = rc[u] || {}; return `<tr><td>${esc(u === '體大' ? '國立體大' : u)}</td><td><input type="number" min="0" style="width:70px" data-parkn="${esc(u)}" value="${Number(park[u]) || 0}"></td>
       <td><input type="checkbox" data-rneed="${esc(u)}" ${r.need ? 'checked' : ''} aria-label="需要收據"></td>
       <td><span class="small">${esc(r.note || '')}</span> <button class="btn ghost sm ${r.note ? 'on' : ''}" data-rnote="${esc(u)}" title="備註" aria-label="備註">${icon('edit')}</button></td>
       <td><button class="btn ghost sm" data-parkdel="${esc(u)}" title="刪除">${icon('close')}</button></td></tr>`; }).join('')}
