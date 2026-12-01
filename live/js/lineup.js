@@ -54,8 +54,8 @@ function render0() {
   }
   if (teams == null) { main.innerHTML = '<div class="panel"><p class="muted">讀取中。</p></div>'; return; }
   if (!teams.length) {
-    main.innerHTML = `<div class="panel"><h2>沒有可填寫的隊伍</h2><p>${esc(me.email)} 沒有線上點單權限。</p>
-      <p class="small muted">請改用報名表上的聯絡人信箱登入，或請聯絡人把這個信箱加入共同編輯。也可以照常繳交紙本點單。</p>
+    main.innerHTML = `<div class="panel"><p>${esc(me.email)} 沒有線上點單權限。</p>
+      <p class="small muted">請改用報名表上的聯絡人信箱登入，或請貴隊聯絡人把這個信箱加入共同編輯。若有問題請洽大會。</p>
       <button class="btn ghost" data-out>改用其他帳號</button></div>`;
     return;
   }
