@@ -1462,7 +1462,7 @@ function parkPanel(s) {
       <td><input type="checkbox" data-rneed="${esc(u)}" ${r.need ? 'checked' : ''} aria-label="需要收據"></td>
       <td><span class="small">${esc(r.note || '')}</span> <button class="btn ghost sm ${r.note ? 'on' : ''}" data-rnote="${esc(u)}" title="備註" aria-label="備註">${icon('edit')}</button></td>
       <td><button class="btn ghost sm" data-parkdel="${esc(u)}" title="刪除">${icon('close')}</button></td></tr>`; }).join('')}
-    <tr><td><input type="text" id="park-u" placeholder="學校或單位名稱" style="width:100%"></td><td><input type="number" id="park-n" min="0" value="1" style="width:70px"></td><td></td><td></td><td><button class="btn ghost sm" data-parkadd>${icon('plus')}新增</button></td></tr>
+    <tr><td><input type="text" id="park-u" placeholder="學校或單位名稱" style="width:100%"></td><td><input type="number" id="park-n" min="0" value="0" style="width:70px"></td><td><input type="checkbox" id="park-r" aria-label="需要收據"></td><td><input type="text" id="park-note" placeholder="抬頭、統編" style="width:100%"></td><td><button class="btn ghost sm" data-parkadd>${icon('plus')}新增</button></td></tr>
     </tbody></table></div>`;
 }
 /** 繳費表單：單位、停車證張數，有收據、抬頭、統編欄位時一併帶入 */
@@ -1679,9 +1679,14 @@ document.addEventListener('click', async ev => {
   if (d.rnote) { modal = { kind: 'rnote', unit: d.rnote }; drawModal(); return; }
   if ('rnoteOk' in d) { const v = $('#rnote-t').value.trim().slice(0, 200), u = modal.unit; modal = null; drawModal(); update(st => { st.receipt = { ...(st.receipt || {}) }; st.receipt[u] = { ...(st.receipt[u] || {}), note: v }; }); return; }
   if ('parkadd' in d) {
-    const u = $('#park-u').value.trim(), n = Math.max(0, Number($('#park-n').value) || 0);
-    if (!u || !n) { toast('請填單位名稱和張數'); return; }
-    update(st => { const p = { ...(st.parking || {}) }; p[u] = (Number(p[u]) || 0) + n; st.parking = p; }); return;
+    const u = $('#park-u').value.trim(), n = Math.max(0, Number($('#park-n').value) || 0), need = $('#park-r').checked, note = $('#park-note').value.trim();
+    if (!u) { toast('請填單位名稱'); return; }
+    // 停車證可以是 0，只登記收據或備註
+    update(st => {
+      const p = { ...(st.parking || {}) }; p[u] = (Number(p[u]) || 0) + n; st.parking = p;
+      if (need || note) { const r = { ...(st.receipt || {}) }, o = r[u] || {}; r[u] = { need: need || !!o.need, note: [o.note, note].filter(Boolean).join('；') }; st.receipt = r; }
+    });
+    toast(`已新增 ${u}`); return;
   }
   if (noticeClick(d)) return;
   if (['hnew', 'hsel', 'hcancel', 'hadd', 'hdel', 'hsave', 'hrevert'].some(k => k in d)) { histClick(d); return; }
