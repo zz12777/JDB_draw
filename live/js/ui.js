@@ -195,7 +195,8 @@ export function groupTables(e, shown, opt = {}) {
  * calls：[{ ts, mid, tables, text }]；D：derive 的結果
  */
 export function callList(calls, D, opt = {}) {
-  const list = (calls || []).slice().reverse().map(c => ({ c, m: D.byId.get(c.mid) }))
+  // opt.keep：照傳入的順序，不反轉（大會台要把待廣播的放最上面）
+  const list = (opt.keep ? (calls || []).slice() : (calls || []).slice().reverse()).map(c => ({ c, m: D.byId.get(c.mid) }))
     .filter(x => !opt.filter || opt.filter(x)).slice(0, opt.max || 8);
   return list.map(({ c, m }, i) => {
     const tb = (c.tables && c.tables.length ? c.tables : m ? m.tables : []) || [];

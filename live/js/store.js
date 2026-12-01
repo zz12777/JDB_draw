@@ -173,7 +173,7 @@ export function setCheckin(key, rec) {
   remote.write({ [`checkin/${key}`]: JSON.stringify(rec) }).catch(err => { state = before; auth.error = `寫入失敗：${err && err.message ? err.message : err}`; emitAuth(); emit(false); });
 }
 /** 即時賽程看得到的廣播：最近 20 則，只留時間、場次、桌次與廣播文字 */
-function pubCalls(calls) { return JSON.stringify((calls || []).slice(-20).map(c => ({ ts: c.ts, mid: c.mid, tables: c.tables, text: c.text, ...(c.done ? { done: c.done } : {}) }))); }
+function pubCalls(calls) { return JSON.stringify((calls || []).slice(-60).map(c => ({ ts: c.ts, mid: c.mid, tables: c.tables, text: c.text, ...(c.done ? { done: c.done } : {}) }))); }
 function receive(part, value) {
   raw[part] = part === 'm' ? (value || {}) : value;
   // 大會台：即時賽程的廣播和大會台不一致時補寫一次（例如規則更新前的廣播）

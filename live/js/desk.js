@@ -192,8 +192,11 @@ function bcPanel(s, calls) {
   const head = calls.length ? `<div class="row phead" data-bcopen role="button" tabindex="0" aria-expanded="${bcOpen}"><h2 style="margin:0">廣播稿</h2><span class="spacer"></span>${icon(bcOpen ? 'chevup' : 'chevdown')}</div>` : '<h2 style="margin:0">廣播稿</h2>';
   if (!calls.length) return `<div class="panel bc">${head}<p class="small muted">輸入桌次後，廣播稿會顯示在這裡。</p></div>`;
   if (!bcOpen) return `<div class="panel bc">${head}</div>`;
-  return `<div class="panel bc">${head}<div style="margin-top:8px">${callList(s.calls, D, { max: bcMore ? 5 : 1, undo: true })}</div>
-    ${calls.length > 1 ? `<button class="btn plain sm" data-bcmore>${bcMore ? '只看最新一則' : `前 ${Math.min(4, calls.length - 1)} 則`}</button>` : ''}</div>`;
+  // 還沒廣播的全部列出（先派的在上面，照順序廣播），已廣播的平常只看最新一則
+  const pend = calls.filter(c => !c.done).sort((a, b) => a.ts - b.ts), done = calls.filter(c => c.done).sort((a, b) => b.done - a.done);
+  const show = pend.concat(done.slice(0, bcMore ? 5 : (pend.length ? 0 : 1)));
+  return `<div class="panel bc">${head}${pend.length > 1 ? `<div class="row" style="margin-top:8px"><span class="small muted">待廣播 ${pend.length} 則</span><span class="spacer"></span><button class="btn ghost sm" data-callall>${icon('speaker')}全部已廣播</button></div>` : ''}<div style="margin-top:8px">${callList(show, D, { max: 99, undo: true, keep: true })}</div>
+    ${done.length ? `<button class="btn plain sm" data-bcmore>${bcMore ? '收合已廣播' : '查看已廣播'}</button>` : ''}</div>`;
 }
 let qOpen = false;
 function queuePanel(s) {
@@ -1667,6 +1670,7 @@ document.addEventListener('click', async ev => {
     update(st => { st.staff = [...new Set([...(st.staff || []), ...names])]; st.staffOrg = { ...(st.staffOrg || {}) }; names.forEach(n => { st.staffOrg[n] = '香山'; }); });
     toast(`已新增 ${names.length} 位香山裁判`); return;
   }
+  if ('callall' in d) { if (!confirm('把所有待廣播的都標成已廣播？')) return; const now = Date.now(); update(st => { (st.calls || []).forEach(c => { if (!c.done) { c.done = now; c.doneBy = deskName(); } }); }); return; }
   if (d.calldone) { const ts = Number(d.calldone); update(st => { const c = (st.calls || []).find(x => x.ts === ts); if (c && !c.done) { c.done = Date.now(); c.doneBy = deskName(); } }); return; }
   if (d.uncall) { const ts = Number(d.uncall); update(st => { st.calls = (st.calls || []).filter(c => c.ts !== ts); }); toast('已收回這則廣播'); return; }
   if (d.recev) { recEv = d.recev; render(); return; }

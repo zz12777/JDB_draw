@@ -83,7 +83,8 @@ const ackKey = (mid, x) => `jdb-nudge|${cur}|${mid}|${x.ts}`;
 const acked = (mid, x) => { try { return !!localStorage.getItem(ackKey(mid, x)); } catch (e) { return false; } };
 const tablesOf = m => (Array.isArray(m.rec.tables) ? m.rec.tables : []).filter(Boolean);
 // 開打通知要等廣播組按「已廣播」才跳出
-const called = m => (getState().pcalls || []).some(c => c.mid === m.id && c.done && c.done >= (m.rec.start || 0) - 60000);
+const calledAt = m => { const c = (getState().pcalls || []).find(x => x.mid === m.id && x.done && x.done >= (m.rec.start || 0) - 60000); return c ? c.done : 0; };
+const called = m => !!calledAt(m);
 const startKey = (k, m) => `jdb-start|${k}|${m.id}|${m.rec.start}`;
 const ackedStart = (k, m) => { try { return !!localStorage.getItem(startKey(k, m)); } catch (e) { return false; } };
 function showNudge(ms, sp) {
@@ -94,7 +95,7 @@ function showNudge(ms, sp) {
     const st = sp.m;
     host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,100%)"><h2 style="margin:0 0 8px">${icon('bell')} 開打通知</h2>
       <p style="margin:0 0 6px;font-weight:700"><span class="evtag ev-${esc(sp.x.ev)}">${esc(sp.x.ev)}</span> ${esc(sp.x.team)}　${esc(st.no)}</p>
-      <p class="small muted" style="margin:0 0 6px">${fmtTime(st.rec.start)}</p><p style="font-size:19px;margin:0 0 14px;font-weight:700">請到第 ${tablesOf(st).join('、')} 桌比賽</p>
+      <p class="small muted" style="margin:0 0 6px">${fmtTime(calledAt(st) || st.rec.start)}</p><p style="font-size:19px;margin:0 0 14px;font-weight:700">請到第 ${tablesOf(st).join('、')} 桌比賽</p>
       <div class="row" style="justify-content:flex-end"><button class="btn" data-ackstart="${esc(startKey(sp.k, st))}">收到</button></div></div></div>`;
     return;
   }
@@ -118,7 +119,7 @@ function matchCard(m, info) {
     <div class="mvs"><b>${esc(sideText(me0, true))}</b><span class="muted">vs</span><span>${esc(sideText(opp, true)) || '<span class="muted">待定</span>'}</span></div>`;
   const fin = sub && sub.final;
   const ng = !locked && !fin0(sub) && nudge[m.id] ? `<div class="nudgetag">${icon('bell')}大會通知：${esc(nudge[m.id].text)}</div>` : '';
-  const status = locked ? `<span class="chip playing">${icon('lock')}${tablesOf(m).length ? `第 ${tablesOf(m).join('、')} 桌（${fmtTime(m.rec.start)} 開始）` : '已鎖定'}</span>` : fin ? `<span class="chip playing">${icon('check')}已送出 ${fmtTime(sub.ts)}</span>` : sub ? '<span class="chip warn">尚未送出</span>' : '<span class="chip">尚未填寫</span>';
+  const status = locked ? `<span class="chip playing">${icon('lock')}${tablesOf(m).length && called(m) ? `第 ${tablesOf(m).join('、')} 桌（${fmtTime(calledAt(m))} 開始）` : '已鎖定'}</span>` : fin ? `<span class="chip playing">${icon('check')}已送出 ${fmtTime(sub.ts)}</span>` : sub ? '<span class="chip warn">尚未送出</span>' : '<span class="chip">尚未填寫</span>';
   if (locked || fin) {
     const l = official || (sub && sub.lu);
     return `<div class="panel">${head}${ng}<div class="row">${status}</div>${l ? lineupView(l) : ''}${logView(sub)}</div>`;

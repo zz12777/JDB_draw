@@ -21,7 +21,7 @@ const TABS = [['sched', '賽程'], ['time', '時間表'], ['live', '桌況/廣�
 const TAB_ICON = { book: 'book', sched: 'bracket', time: 'clock', ann: 'trophy', live: 'tables', hist: 'medal' };
 
 function render() {
-  const s = getState();
+  const s = held(getState());
   // 決賽籤號要等大會台按「確定並公開」才顯示
   D = derive({ ...s, events: (s.events || []).map(e => (e.finalPub ? e : { ...e, finalPos: {} })) });
   $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: fbButton() });
@@ -85,9 +85,24 @@ document.addEventListener('click', ev => {
 
 /** 大會台的廣播：只顯示最新一則，按「查看更多」再列出前 4 則 */
 let callsOpen = false;
+/** 大會按「已廣播」才公開：還沒廣播的場次不顯示桌次（裁判已經開始記分的除外），開賽時間以按「已廣播」的時間為準 */
+function held(s) {
+  const pc = s.pcalls || [], wait = new Set(pc.filter(c => !c.done).map(c => c.mid)), at = new Map();
+  pc.forEach(c => { if (c.done && !at.has(c.mid)) at.set(c.mid, c.done); });
+  if (!wait.size && !at.size) return s;
+  const sc = g => g && g[0] !== '' && g[0] != null;
+  const m = { ...s.m };
+  Object.keys(m).forEach(id => {
+    const x = m[id]; if (!x) return;
+    const begun = x.fin || (x.g || []).some(sc) || (x.pts || []).some(p => p && (p.g || []).some(sc));
+    if (wait.has(id) && !at.has(id) && !begun) m[id] = { ...x, tables: [], start: null };
+    else if (at.has(id)) m[id] = { ...x, start: at.get(id) };
+  });
+  return { ...s, m };
+}
 function viewCalls(s, key) {
-  const html = callList(s.pcalls, D, { max: callsOpen || key ? 5 : 1, filter: ({ c, m }) => !key || (m ? hit(m, key) : String(c.text).includes(key)) });
-  const more = !key && (s.pcalls || []).length > 1;
+  const html = callList((s.pcalls || []).filter(c => c.done).map(c => ({ ...c, ts: c.done })).sort((a, b) => a.ts - b.ts), D, { max: callsOpen || key ? 5 : 1, filter: ({ c, m }) => !key || (m ? hit(m, key) : String(c.text).includes(key)) });
+  const more = !key && (s.pcalls || []).filter(c => c.done).length > 1;
   return html ? `<div class="panel bc"><h2>廣播</h2>${html}${more ? `<button class="bcmore" data-callsmore>${callsOpen ? '收合' : '查看更多'}</button>` : ''}</div>` : '';
 }
 function viewLive(s, key) {
