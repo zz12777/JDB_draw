@@ -113,7 +113,7 @@ function signView(m, back) {
   return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌　勝方簽名</h2><span class="spacer"></span>${back}</div>
     <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
     <div class="sgt"><div class="sgh"><div class="gname ${w === 'a' ? 'win' : 'lost'}">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="gname ${w === 'b' ? 'win' : 'lost'}">${two(bn)}</div></div>${rows}</div>
-    <p style="margin:12px 0 6px;font-size:17px">請裁判讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
+    <p style="margin:12px 0 6px;font-size:17px">讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
     <canvas id="sig" class="sigpad"></canvas>
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" data-sigback>返回修改比分</button><span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
