@@ -41,8 +41,22 @@ function viewTables(s) {
   return `<div class="panel"><div class="row"><h2 style="margin:0">請選擇球桌</h2><span class="spacer"></span><span class="small muted">裁判：${esc(name)}</span><button class="btn ghost sm" data-rename>更改</button></div>
     ${tableMap(s, D, { tag: 'button' })}</div>`;
 }
-function viewMatch() {
+/**
+ * 目前正在記錄的場次。已打完、還沒簽名送出的場次，大會可能已經把下一場派到同一桌；
+ * 裁判畫面要繼續對著原本那場（curMid），不能被新派的場次蓋掉，否則比分、簽名會寫到別場。
+ * 原本那場被大會完賽或判棄權時回傳 null，畫面顯示大會通知。
+ */
+function curX() {
   const x = D.tables.get(table);
+  if (!curMid || (x && x.m.id === curMid)) return x;
+  const m = D.byId.get(curMid);
+  if (!m) return x;
+  if (m.rec.fin || m.rec.wo) return null;
+  if ((m.status === 'playing' || m.status === 'reported') && m.tables.map(Number).includes(Number(table))) return { m, point: null, idle: false };
+  return x;
+}
+function viewMatch() {
+  const x = curX();
   const back = `<button class="btn ghost sm" data-back>返回球桌列表</button>`;
   if (!x) {
     // 大會台判棄權或直接完賽：告訴裁判這場已經結束
@@ -127,12 +141,15 @@ function initPad() {
   const w = c.clientWidth, h = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
   c.width = w * k; c.height = h * k;
   const g = c.getContext('2d'); g.scale(k, k); g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#14233b';
-  let down = false;
-  const pt = e => { const b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  c.addEventListener('pointerdown', e => { down = true; c.setPointerCapture(e.pointerId); const [x, y] = pt(e); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y + 0.1); g.stroke(); c.dataset.ink = '1'; e.preventDefault(); });
-  c.addEventListener('pointermove', e => { if (!down) return; const [x, y] = pt(e); g.lineTo(x, y); g.stroke(); e.preventDefault(); });
-  const up = () => { down = false; };
-  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  // 每次只畫一小段（上一點到這一點），不保留整條路徑：清除後不會因為路徑重畫又冒出舊筆畫
+  let down = false, last = null;
+  const pt = e => { const b = c.getBoundingClientRect(); return [(e.clientX - b.left) * c.clientWidth / b.width, (e.clientY - b.top) * c.clientHeight / b.height]; };
+  const seg = (a, b) => { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  c.addEventListener('pointerdown', e => { if (e.button > 0) return; down = true; try { c.setPointerCapture(e.pointerId); } catch (err) { /* 略過 */ } last = pt(e); seg(last, [last[0] + 0.1, last[1] + 0.1]); c.dataset.ink = '1'; e.preventDefault(); });
+  c.addEventListener('pointermove', e => { if (!down || !e.buttons && e.pointerType === 'mouse') { down = false; return; } const p = pt(e); seg(last, p); last = p; e.preventDefault(); });
+  const up = () => { down = false; last = null; };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(k => c.addEventListener(k, up));
+  c._reset = () => { up(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); delete c.dataset.ink; };
 }
 /** 簽名縮成小張的 PNG，存進資料庫 sign/場次 */
 function sigImage() {
@@ -144,12 +161,12 @@ function sigImage() {
 /** 記下完賽並離開球桌 */
 function finishMatch(x) {
   updateMatch(x.m.id, r => { r.fin = Date.now(); delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
-  signing = null; table = null; point = null; saveLast(); render(); toast('比賽結束，紀錄已儲存'); window.scrollTo(0, 0);
+  signing = null; table = null; point = null; curMid = null; saveLast(); render(); toast('比賽結束，紀錄已儲存'); window.scrollTo(0, 0);
 }
 
 /** 只更新數字與提示，不重畫輸入框 */
 function refresh() {
-  const x = D.tables.get(table);
+  const x = curX();
   const tot = $('#tot');
   if (!x) return;
   const m = x.m;
@@ -194,14 +211,14 @@ document.addEventListener('click', ev => {
       .catch(() => { t.disabled = false; toast('裁判密碼錯誤，請向大會確認'); });
   }
   else if ('rename' in d) { name = ''; render(); }
-  else if (d.table) { table = Number(d.table); point = null; saveLast(); const x = D.tables.get(table); if (x && x.m.team && x.point != null) point = x.point;
+  else if (d.table) { table = Number(d.table); point = null; curMid = null; signing = null; saveLast(); const x = D.tables.get(table); if (x && x.m.team && x.point != null) point = x.point;
     // 只是點進來看不會登記；第一次記錄（輸入比分、回報、請求支援、結束）或按「我是接手裁判」才登記為本桌裁判
     swapAsk = false; render(); }
-  else if ('takeover' in d) { const x = D.tables.get(table); if (x) updateMatch(x.m.id, r => claim(r)); toast('已接手本桌，大會台會收到裁判更換通知'); }
+  else if ('takeover' in d) { const x = curX(); if (x) updateMatch(x.m.id, r => claim(r)); toast('已接手本桌，大會台會收到裁判更換通知'); }
   else if ('swapask' in d) { swapAsk = true; render(); }
   else if ('swapno' in d) { swapAsk = false; render(); }
   else if (d.swap || 'swapcancel' in d) {
-    const x = D.tables.get(table); if (!x) return;
+    const x = curX(); if (!x) return;
     const why = d.swap;
     updateMatch(x.m.id, r => {
       r.swap = r.swap || {};
@@ -215,7 +232,7 @@ document.addEventListener('click', ev => {
   else if ('done' in d) {
     // 團體賽按「本點結束」回到這一桌的選點頁面，個人賽按「本場結束」回到球桌列表
     document.activeElement && document.activeElement.blur();
-    const x = D.tables.get(table);
+    const x = curX();
     // 比賽已分出勝負：記下完賽，這場離開球桌、晉級者自動帶到下一場
     const over = x && (x.m.team ? x.m.result.done : !!x.m.result.winner);
     if (x && !otherRef(x.m)) updateMatch(x.m.id, r => claim(r));
@@ -224,10 +241,10 @@ document.addEventListener('click', ev => {
     if (!(x && x.m.team)) { table = null; saveLast(); }
     point = null; render(); toast(over ? '比賽結束，紀錄已儲存' : '紀錄已儲存'); window.scrollTo(0, 0);
   }
-  else if ('sigclear' in d) { const c = $('#sig'); if (c) { c.getContext('2d').clearRect(0, 0, c.width, c.height); delete c.dataset.ink; } }
-  else if ('sigback' in d) { const x = D.tables.get(table); if (x) sigBack[x.m.id] = scKey(x.m); signing = null; render(); }
+  else if ('sigclear' in d) { const c = $('#sig'); if (c && c._reset) c._reset(); }
+  else if ('sigback' in d) { const x = curX(); if (x) sigBack[x.m.id] = scKey(x.m); signing = null; render(); }
   else if ('sigok' in d || 'sigskip' in d) {
-    const x = D.tables.get(table); if (!x || !signing) return;
+    const x = curX(); if (!x || !signing) return;
     const skip = 'sigskip' in d, c = $('#sig');
     if (!skip && !(c && c.dataset.ink)) { toast('請勝方簽名'); return; }
     if (skip && !confirm('勝方不在場，不簽名直接送出？')) return;
@@ -240,7 +257,7 @@ document.addEventListener('click', ev => {
   else if ('points' in d) { point = null; render(); }
   else if (d.point) { point = Number(d.point); render(); }
   else if (d.absent) {
-    const x = D.tables.get(table); if (!x) return;
+    const x = curX(); if (!x) return;
     const [kind, key] = d.absent.split('|');
     if (otherRef(x.m)) { render(); return; }
     updateMatch(x.m.id, r => {
@@ -255,7 +272,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => {
   const t = ev.target; if (!t.dataset.g) return;
-  const x = D.tables.get(table); if (!x) return;
+  const x = curX(); if (!x) return;
   const [gi, side] = t.dataset.g.split('|');
   const v = t.value.replace(/\D/g, ''); if (v !== t.value) t.value = v;
   const m = x.m, pi = point;
@@ -280,7 +297,7 @@ onAuth(a => { if (a.error) toast(a.error); });
 subscribe(whenFree((s, local) => {
   D = derive(s);
   const a = document.activeElement;
-  const x = table != null ? D.tables.get(table) : null;
+  const x = table != null ? curX() : null;
   if (signing && x && x.m.id === signing.mid) return; // 簽名中不重畫
   if (a && a.dataset && a.dataset.g && !(x && otherRef(x.m))) refresh(); else if (!(a && (a.id === 'rn' || a.id === 'rp'))) render();
 }));
