@@ -51,7 +51,7 @@ function curX() {
   if (!curMid || (x && x.m.id === curMid)) return x;
   const m = D.byId.get(curMid);
   if (!m) return x;
-  if (m.rec.fin || m.rec.wo) return null;
+  if (m.rec.fin) return null;
   if ((m.status === 'playing' || m.status === 'reported') && m.tables.map(Number).includes(Number(table))) return { m, point: null, idle: false };
   return x;
 }
@@ -69,6 +69,13 @@ function viewMatch() {
   const m = x.m;
   curMid = m.id;
   if (signing && signing.mid === m.id) return signView(m, back);
+  // 大會判棄權：請勝方簽名後送出
+  if (m.rec.wo) {
+    const lose = sideText(m.rec.wo === 'a' ? m.B : m.A, m.team), win = sideText(m.rec.wo === 'a' ? m.A : m.B, m.team);
+    return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌</h2><span class="spacer"></span>${back}</div><div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
+      <div class="alertbox" style="margin-top:10px;font-size:17px">大會${m.rec.woBy ? ` ${fmtTime(m.rec.woBy.ts)}` : ''} 已判 <b>${esc(lose)}</b> 棄權，<b>${esc(win)}</b> 晉級</div>
+      <button class="btn yellow" data-done id="donebtn" style="width:100%;justify-content:center;padding:10px;margin-top:10px">${icon('check')}<span>本場結束，勝方簽名</span></button></div>`;
+  }
   const lu = m.rec.lineup || {};
   const an = sideText(m.A, m.team), bn = sideText(m.B, m.team);
   const head = `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌</h2><span class="spacer"></span>${back}</div>
@@ -81,7 +88,8 @@ function viewMatch() {
     const who = k => { const S = sideText(k === 'a' ? m.A : m.B, m.team); if (pi == null) return S; const n = lineName(lu[k], pi); return n ? `${S} ${n}` : S; };
     const key = pi == null ? 'm' : pi;
     return `<div class="panel"><h2>${pi == null ? '未到回報' : `第${'一二三四五'[pi]}點 未到回報`}</h2>
-      ${ab.a || ab.b ? `<div class="alertbox">已回報：${esc([ab.a ? who('a') : '', ab.b ? who('b') : ''].filter(Boolean).join('、'))} 未到${ab.called ? `　<span class="small">（大會 ${fmtTime(ab.called)} 已廣播）</span>` : ''}</div><button class="btn ghost" data-absent="none|${key}">${icon('check')}已到場，取消回報</button>`
+      ${ab.a || ab.b ? `<div class="alertbox">已回報：${esc([ab.a ? who('a') : '', ab.b ? who('b') : ''].filter(Boolean).join('、'))} 未到${ab.called ? `<br><span class="small">大會 ${fmtTime(ab.called)} ${ab.last ? '最後廣播' : `已廣播${ab.n > 1 ? `（第 ${ab.n} 次）` : ''}`}</span>` : ''}${ab.req ? `<br><b>${fmtTime(ab.req)} 已申請棄權，等待大會判定</b>` : ''}</div>
+        <div class="row"><button class="btn ghost" data-absent="none|${key}">${icon('check')}已到場，取消回報</button>${ab.called && !ab.req && pi == null ? `<span class="spacer"></span><button class="btn yellow" data-woreq>廣播後未到場，申請棄權</button>` : ''}</div>`
         : `<div class="row"><button class="btn ghost" data-absent="a|${key}">${esc(who('a'))} 未到</button><button class="btn ghost" data-absent="b|${key}">${esc(who('b'))} 未到</button><button class="btn ghost" data-absent="both|${key}">雙方未到</button></div>`}</div>`;
   };
   // 請求其他裁判支援替換：有急事、去廁所、輪到自己比賽
@@ -121,7 +129,7 @@ function signView(m, back) {
   const an = sideText(m.A, m.team), bn = sideText(m.B, m.team), wn = w === 'a' ? an : bn;
   // 各局（團體賽各點）比分對齊在雙方名字下方
   const row = (a, b, wa) => `<div class="sgr"><div class="${wa === 'a' ? 'w' : ''}">${a}</div><div class="muted">:</div><div class="${wa === 'b' ? 'w' : ''}">${b}</div></div>`;
-  const rows = m.team
+  const rows = m.rec.wo ? `<div class="sgr"><div style="grid-column:1 / -1">大會判 ${esc(m.rec.wo === 'a' ? bn : an)} 棄權</div></div>` : m.team
     ? r.pts.map((p, i) => (p.winner ? row(`<span class="small muted">${esc(lineName(lu.a, i))}</span> ${p.a}`, `${p.b} <span class="small muted">${esc(lineName(lu.b, i))}</span>`, p.winner) : '')).join('')
     : (m.rec.g || []).filter(g => g && g[0] !== '' && g[0] != null).map(g => row(esc(g[0]), esc(g[1]), Number(g[0]) > Number(g[1]) ? 'a' : 'b')).join('');
   return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌　勝方簽名</h2><span class="spacer"></span>${back}</div>
@@ -130,7 +138,7 @@ function signView(m, back) {
     <p style="margin:12px 0 6px;font-size:17px">讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
     <canvas id="sig" class="sigpad"></canvas>
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" data-sigback>返回修改比分</button><span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
+    <div class="row" style="margin-top:10px">${m.rec.wo ? '' : '<button class="btn ghost" data-sigback>返回修改比分</button>'}<span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
 }
 /** 結束按鈕的文字：個人賽有勝方、團體賽分出勝負（預賽要打完前三點，決賽贏三點即可）就變成「本場結束，勝方簽名」 */
 // 個人賽還沒分出勝負時不顯示按鈕（離開用「返回球桌列表」）；團體賽每點打完都要按「本點結束」回選點頁
@@ -236,6 +244,12 @@ document.addEventListener('click', ev => {
     if (over) { signing = { mid: x.m.id }; point = null; render(); window.scrollTo(0, 0); return; }
     if (!(x && x.m.team)) { table = null; saveLast(); }
     point = null; render(); toast(over ? '比賽結束，紀錄已儲存' : '紀錄已儲存'); window.scrollTo(0, 0);
+  }
+  else if ('woreq' in d) {
+    // 廣播後仍未到：裁判申請棄權，由大會台判定
+    const x = curX(); if (!x || otherRef(x.m)) return;
+    updateMatch(x.m.id, r => { claim(r); if (r.absent) r.absent = { ...r.absent, req: Date.now() }; });
+    render(); toast('已申請棄權，等待大會判定');
   }
   else if ('sigclear' in d) { const c = $('#sig'); if (c && c._reset) c._reset(); }
   else if ('sigback' in d) { const x = curX(); if (x) sigBack[x.m.id] = scKey(x.m); signing = null; render(); }
