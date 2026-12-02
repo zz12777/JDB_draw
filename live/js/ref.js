@@ -130,7 +130,7 @@ function signView(m, back) {
   // 各局（團體賽各點）比分對齊在雙方名字下方
   const row = (a, b, wa) => `<div class="sgr"><div class="${wa === 'a' ? 'w' : ''}">${a}</div><div class="muted">:</div><div class="${wa === 'b' ? 'w' : ''}">${b}</div></div>`;
   const rows = m.rec.wo ? `<div class="sgr"><div style="grid-column:1 / -1">大會判 ${esc(m.rec.wo === 'a' ? bn : an)} 棄權</div></div>` : m.team
-    ? r.pts.map((p, i) => (p.winner ? row(`<span class="small muted">${esc(lineName(lu.a, i))}</span> ${p.a}`, `${p.b} <span class="small muted">${esc(lineName(lu.b, i))}</span>`, p.winner) : '')).join('')
+    ? r.pts.map((p, i) => (p.winner && !p.void ? row(`<span class="small muted">${esc(lineName(lu.a, i))}</span> ${p.a}`, `${p.b} <span class="small muted">${esc(lineName(lu.b, i))}</span>`, p.winner) : '')).join('')
     : (m.rec.g || []).filter(g => g && g[0] !== '' && g[0] != null).map(g => row(esc(g[0]), esc(g[1]), Number(g[0]) > Number(g[1]) ? 'a' : 'b')).join('');
   return `<div class="panel"><div class="row"><h2 style="margin:0">第 ${table} 桌　勝方簽名</h2><span class="spacer"></span>${back}</div>
     <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>

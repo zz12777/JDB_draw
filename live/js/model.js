@@ -75,8 +75,12 @@ export function gamesResult(games, wo) {
 export function teamResult(rec, stage) {
   if (rec && rec.wo) return { a: rec.wo === 'a' ? 3 : 0, b: rec.wo === 'b' ? 3 : 0, winner: rec.wo, done: true, wo: true, pts: POINTS.map(() => ({ a: 0, b: 0, winner: null })) };
   const pts = POINTS.map((_, i) => gamesResult(rec && rec.pts && rec.pts[i] ? rec.pts[i].g : [], rec && rec.pts && rec.pts[i] ? rec.pts[i].wo : null));
+  // 依點次順序計分，一方先取得三點後，後面的點即使拆桌先打完也不計（標記 void），比數為 3:1 而不是 4:1
   let a = 0, b = 0;
-  pts.forEach(p => { if (p.winner === 'a') a++; else if (p.winner === 'b') b++; });
+  pts.forEach(p => {
+    if (a >= 3 || b >= 3) { if (p.winner) p.void = true; return; }
+    if (p.winner === 'a') a++; else if (p.winner === 'b') b++;
+  });
   const winner = a >= 3 ? 'a' : b >= 3 ? 'b' : null;
   const first3 = pts.slice(0, 3).every(p => p.winner);
   const done = !!winner && (stage !== 'P' || first3);
@@ -279,6 +283,7 @@ function matchStats(m) {
   }
   const st = { p: [m.score[0], m.score[1]], g: [0, 0], s: [0, 0] };
   ((m.result && m.result.pts) || []).forEach((p, i) => {
+    if (p.void) return; // 已分出勝負後才打完的點不計入局數、分數
     if (p.wo) { const k = p.winner === 'a' ? 0 : 1; st.g[k] += 3; st.s[k] += 33; return; }
     st.g[0] += p.a; st.g[1] += p.b;
     const raw = ((m.rec && m.rec.pts) || [])[i] || {};

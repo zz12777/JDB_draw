@@ -636,7 +636,8 @@ function scoreModal(m) {
     body = POINTS.map((p, i) => {
       const x = pts[i] || {};
       const meta = `桌次 <select data-ptable="${i}" ${dis}><option value=""></option>${m.tables.map(t => `<option ${Number(x.table) === t ? 'selected' : ''}>${t}</option>`).join('')}</select>${x.ref ? `<span>裁判 ${esc(x.ref)}</span>` : ''}`;
-      return block(i, x.g || [], `第${'一二三四五'[i]}點 ${p.dbl ? '雙打' : '單打'}`, lineName(lu.a, i), lineName(lu.b, i), meta);
+      const vd = m.result.pts && m.result.pts[i] && m.result.pts[i].void;
+      return block(i, x.g || [], `第${'一二三四五'[i]}點 ${p.dbl ? '雙打' : '單打'}${vd ? '（不計）' : ''}`, lineName(lu.a, i), lineName(lu.b, i), meta);
     }).join('');
   } else {
     // 個人賽：雙方姓名和總比數只在上方顯示一次，這裡只放各局比分
