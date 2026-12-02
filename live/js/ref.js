@@ -113,7 +113,7 @@ function viewMatch() {
       <input type="text" inputmode="numeric" maxlength="2" data-g="${gi}|0" value="${esc((games[gi] || [])[0] ?? '')}">
       <input type="text" inputmode="numeric" maxlength="2" data-g="${gi}|1" value="${esc((games[gi] || [])[1] ?? '')}"><span data-ok="${gi}"></span></div>`).join('')}
     <p id="msg" class="small"></p>
-    <button class="btn yellow" data-done style="width:100%;justify-content:center;padding:10px">${icon('check')}${m.team ? '本點結束' : '本場結束'}</button></div>${absentPanel(m.team ? point : null)}${swapPanel}`;
+    <button class="btn yellow" data-done id="donebtn" style="width:100%;justify-content:center;padding:10px">${icon('check')}<span>${doneText(m)}</span></button></div>${absentPanel(m.team ? point : null)}${swapPanel}`;
 }
 /** 勝方簽名：比照紙本，比賽結束後請勝方確認比分並簽名 */
 function signView(m, back) {
@@ -132,6 +132,8 @@ function signView(m, back) {
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
     <div class="row" style="margin-top:10px"><button class="btn ghost" data-sigback>返回修改比分</button><span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
 }
+/** 結束按鈕的文字：個人賽有勝方、團體賽分出勝負（預賽要打完前三點，決賽贏三點即可）就變成「本場結束，勝方簽名」 */
+const doneText = m => ((m.team ? m.result.done : m.result.winner) ? '本場結束，勝方簽名' : m.team ? '本點結束' : '本場結束');
 /** 比分的指紋：各局、各點比分改了就不同 */
 const scKey = m => JSON.stringify(m.team ? (m.rec.pts || []).map(p => (p || {}).g || []) : (m.rec.g || []));
 /** 簽名板：手指或滑鼠畫線 */
@@ -171,15 +173,8 @@ function refresh() {
   if (!x) return;
   const m = x.m;
   if (tot) tot.textContent = `${m.score[0]} : ${m.score[1]}`;
-  // 分出勝負就直接進入簽名：個人賽有勝方、團體賽有一隊贏到三點
-  const over = m.team ? m.result.done : !!m.result.winner;
-  if (over && !signing && !otherRef(m) && sigBack[m.id] !== scKey(m)) {
-    document.activeElement && document.activeElement.blur();
-    signing = { mid: m.id }; point = null;
-    updateMatch(m.id, r => claim(r));
-    setTimeout(() => { render(); window.scrollTo(0, 0); }, 0);
-    return;
-  }
+  // 分出勝負不自動跳轉：按鈕改成「本場結束，勝方簽名」，由裁判確認後再按
+  const db = $('#donebtn span'); if (db) db.textContent = doneText(m);
   if (m.team && point == null) return;
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
   [0, 1, 2, 3, 4].forEach(gi => {
