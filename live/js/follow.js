@@ -41,8 +41,8 @@ export function markSeen(ts) { seen = seen.concat(ts).slice(-60); save(SEEN, see
 
 export function noteHtml(n) {
   const { c, m } = n;
-  return `<div class="fnote" role="alert"><div class="fnh">${icon('speaker')}出賽通知</div>
+  return `<div class="fnote" role="alert"><div class="fnh">${icon('speaker')}${c.recall ? '未到廣播' : '出賽通知'}</div>
     <div class="fnt"><b>${esc(m.ev)}</b>${esc(m.no)}　${esc(sideText(m.A, m.team))} <span class="vs">vs</span> ${esc(sideText(m.B, m.team))}</div>
-    <div class="fnb">請到第 ${esc((c.tables || []).join('、'))} 桌比賽</div>
+    <div class="fnb">${c.recall ? `${esc(c.who || '')} 請盡速到第 ${esc((c.tables || []).join('、'))} 桌` : `請到第 ${esc((c.tables || []).join('、'))} 桌比賽`}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-fseen="${c.ts}">收到</button></div></div>`;
 }

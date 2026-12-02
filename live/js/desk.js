@@ -111,12 +111,11 @@ function viewCtrl(s) {
         const woBtns = ab.key === 'm' ? ['a', 'b'].filter(k => ab[k]).map(k => `<button class="btn ${ab.req ? 'yellow' : 'ghost danger'} sm" data-wojudge="${esc(m.id)}|${k}">判 ${esc(sideText(k === 'a' ? m.A : m.B, m.team))} 棄權</button>`).join('') : '';
         return `<div class="alertbox"><div class="small ameta">第 ${esc(tb)} 桌　${fmtTime(ab.ts)}　裁判 ${esc(ab.by || '')}</div>
           <div>${esc(recallText(m, ab))}</div>
-          ${ab.called ? `<div class="small" style="color:var(--green);margin-top:2px">${fmtTime(ab.called)} ${ab.last ? '最後廣播' : `已廣播${ab.n > 1 ? `第 ${ab.n} 次` : ''}`}，已過 ${mins(ab.called)} 分鐘</div><div class="small muted">最後一次加：一分鐘後未到視為棄權</div>` : ''}
+          ${ab.called ? `<div class="small" style="color:var(--green);margin-top:2px">${(ab.calls || [ab.called]).map((t, i) => `${fmtTime(t)} ${i ? `第${'二三四五六七八九十'[i - 1] || i + 1}次` : ''}廣播（已過 ${mins(t)} 分鐘）`).join('<br>')}</div>` : ''}
           ${ab.req ? `<div style="color:var(--red);font-weight:700;margin-top:2px">裁判 ${fmtTime(ab.req)} 申請棄權</div>` : ''}
           ${woBtns ? `<div class="row" style="margin-top:4px;justify-content:flex-end">${woBtns}</div>` : ''}
           <div class="row" style="margin-top:4px"><span class="spacer"></span>
             <button class="btn ghost sm" data-called="${esc(m.id)}|${ab.key}">${icon('speaker')}${ab.called ? '再次廣播' : '已廣播'}</button>
-            ${ab.called && !ab.last ? `<button class="btn ghost sm" data-lastcall="${esc(m.id)}|${ab.key}">${icon('speaker')}最後廣播</button>` : ''}
             <button class="btn ghost sm" data-clear-absent="${esc(m.id)}|${ab.key}">${icon('check')}已到場</button></div></div>`;
       }).join('')}</div>` : ''}
       ${bcPanel(s, calls)}
@@ -222,6 +221,14 @@ function queueNote(s) {
 /** 大會判棄權：記下誰判的。已派桌的場次留在桌上，裁判手機收到通知後請勝方簽名再送出；沒派桌的直接完賽 */
 function walkover(mid, winner) {
   updateMatch(mid, r => { r.wo = winner; r.woBy = { by: deskName(), ts: Date.now() }; r.end = Date.now(); if (!(r.tables || []).length) r.fin = Date.now(); delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
+}
+/** 未到廣播的對象：隊伍（團體賽某一點再加選手） */
+function recallWho(m, ab, k) {
+  const S = sideText(k === 'a' ? m.A : m.B, m.team);
+  if (ab.point == null) return S;
+  const v = ((m.rec.lineup || {})[k] || [])[ab.point];
+  const n = Array.isArray(v) ? v.filter(Boolean).join('／') : (v || '');
+  return `${S} 第${'一二三四五'[ab.point]}點${n ? ` ${n}` : ''}`;
 }
 const deskName = () => (auth.nick ? `大會台(${auth.nick})` : '大會台');
 // 裁判打完沒按結束：超過 15 分鐘沒有更新，大會台可以直接完賽
@@ -1706,14 +1713,20 @@ document.addEventListener('click', async ev => {
   else if (d.score) openModal('score', d.score);
   else if (d.mid && d.table) openModal('score', d.mid);
   else if ('close' in d) { modal = null; draft = {}; drawModal(); }
-  else if (d.clearAbsent || d.called || d.lastcall) {
-    const v = d.clearAbsent || d.called || d.lastcall, i = v.lastIndexOf('|'), mid = v.slice(0, i), key = v.slice(i + 1);
+  else if (d.clearAbsent || d.called) {
+    const v = d.clearAbsent || d.called, i = v.lastIndexOf('|'), mid = v.slice(0, i), key = v.slice(i + 1), now = Date.now();
     updateMatch(mid, r => {
       const hold = key === 'm' ? r : ((r.pts || [])[Number(key.slice(1))] || {});
       if (!hold.absent) return;
-      // 廣播次數與最後廣播，裁判手機會看到
-      if (d.called || d.lastcall) hold.absent = { ...hold.absent, called: Date.now(), n: (hold.absent.n || 0) + 1, ...(d.lastcall ? { last: 1 } : {}) }; else delete hold.absent;
+      // 記下每次廣播的時間，裁判手機會看到
+      if (d.called) hold.absent = { ...hold.absent, called: now, calls: [...(hold.absent.calls || (hold.absent.called ? [hold.absent.called] : [])), now] }; else delete hold.absent;
     });
+    // 未到廣播也放進即時賽程的廣播（已廣播狀態），追蹤的人會收到通知
+    const m = D.byId.get(mid), ab = m && absences(m).find(x => x.key === key);
+    if (d.called && m && ab) {
+      const who = [ab.a ? recallWho(m, ab, 'a') : '', ab.b ? recallWho(m, ab, 'b') : ''].filter(Boolean).join('、');
+      update(st => { st.calls = (st.calls || []).concat({ ts: now, mid, tables: ab.table ? [Number(ab.table)] : m.tables, text: recallText(m, ab), who, recall: 1, done: now, doneBy: deskName() }).slice(-40); });
+    }
   }
   else if ('luBack' in d) {
     const w = t.closest('.lu-free'), sel = w.previousElementSibling, k = sel.dataset.luOff[0];

@@ -744,3 +744,4 @@ table.tt:not(.ttdesk) td:not(.dr), table.grp td:not(.diag):not(.rep) { backgroun
 .scduel .gname { padding: 4px 10px; }
 .scduel .n.r.gname { justify-self: end; }
 .scduel .n.gname:not(.r) { justify-self: start; }
+.recall { display: inline-block; font-size: 12px; font-weight: 700; color: var(--red); border: 1px solid var(--red); border-radius: 4px; padding: 0 5px; margin-right: 6px; vertical-align: 1px; }

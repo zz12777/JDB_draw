@@ -207,7 +207,7 @@ export function callList(calls, D, opt = {}) {
       : `<button class="btn ghost sm" data-calldone="${c.ts}">${icon('speaker')}已廣播</button>`;
     return `<div class="bci ${desk ? (done ? 'done' : 'todo') : i ? '' : 'new'}"><div class="bch"><span class="bct">${fmtTime(c.ts)}</span>${m ? `<span class="evtag ev-${esc(m.ev)}">${esc(m.ev)}</span><span class="bcm">${esc(m.no)}</span>` : ''}
       <span class="bctb">${tb.length ? `第 <b>${tb.join('、')}</b> 桌` : ''}</span>${opt.undo ? `<button class="btn ghost sm" data-uncall="${c.ts}" title="收回這則廣播">收回</button>` : ''}</div>
-      <div class="bcv${doneBtn ? ' bcact' : ''}"><span>${m ? `<span class="bcs">${esc(sideText(m.A, m.team))}</span><span class="vs">vs</span><span class="bcs">${esc(sideText(m.B, m.team))}</span>` : esc(c.text)}</span>${doneBtn}</div></div>`;
+      <div class="bcv${doneBtn ? ' bcact' : ''}"><span>${c.recall ? `<span class="recall">未到廣播</span><span class="bcs">${esc(c.who || '')}</span> 請盡速到場` : m ? `<span class="bcs">${esc(sideText(m.A, m.team))}</span><span class="vs">vs</span><span class="bcs">${esc(sideText(m.B, m.team))}</span>` : esc(c.text)}</span>${doneBtn}</div></div>`;
   }).join('');
 }
 

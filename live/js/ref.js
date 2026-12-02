@@ -88,8 +88,8 @@ function viewMatch() {
     const who = k => { const S = sideText(k === 'a' ? m.A : m.B, m.team); if (pi == null) return S; const n = lineName(lu[k], pi); return n ? `${S} ${n}` : S; };
     const key = pi == null ? 'm' : pi;
     return `<div class="panel"><h2>${pi == null ? '未到回報' : `第${'一二三四五'[pi]}點 未到回報`}</h2>
-      ${ab.a || ab.b ? `<div class="alertbox">已回報：${esc([ab.a ? who('a') : '', ab.b ? who('b') : ''].filter(Boolean).join('、'))} 未到${ab.called ? `<br><span class="small">大會 ${fmtTime(ab.called)} ${ab.last ? '最後廣播' : `已廣播${ab.n > 1 ? `（第 ${ab.n} 次）` : ''}`}</span>` : ''}${ab.req ? `<br><b>${fmtTime(ab.req)} 已申請棄權，等待大會判定</b>` : ''}</div>
-        <div class="row"><button class="btn ghost" data-absent="none|${key}">${icon('check')}已到場，取消回報</button>${ab.called && !ab.req && pi == null ? `<span class="spacer"></span><button class="btn yellow" data-woreq>廣播後未到場，申請棄權</button>` : ''}</div>`
+      ${ab.a || ab.b ? `<div class="alertbox">已回報：${esc([ab.a ? who('a') : '', ab.b ? who('b') : ''].filter(Boolean).join('、'))} 未到${ab.called ? `<br><span class="small muted">（大會 ${(ab.calls || [ab.called]).map(fmtTime).join('、')} 已廣播）</span>` : ''}${ab.req ? `<br><b>${fmtTime(ab.req)} 已申請棄權，等待大會判定</b>` : ''}</div>
+        <div class="row"><button class="btn ghost" data-absent="none|${key}">${icon('check')}已到場，取消回報</button>${ab.called && !ab.req && pi == null ? `<button class="btn ghost danger" data-woreq>申請棄權</button>` : ''}</div>`
         : `<div class="row"><button class="btn ghost" data-absent="a|${key}">${esc(who('a'))} 未到</button><button class="btn ghost" data-absent="b|${key}">${esc(who('b'))} 未到</button><button class="btn ghost" data-absent="both|${key}">雙方未到</button></div>`}</div>`;
   };
   // 請求其他裁判支援替換：有急事、去廁所、輪到自己比賽
@@ -248,6 +248,8 @@ document.addEventListener('click', ev => {
   else if ('woreq' in d) {
     // 廣播後仍未到：裁判申請棄權，由大會台判定
     const x = curX(); if (!x || otherRef(x.m)) return;
+    const ab = x.m.rec.absent || {}, who = [ab.a ? sideText(x.m.A, x.m.team) : '', ab.b ? sideText(x.m.B, x.m.team) : ''].filter(Boolean).join('、');
+    if (!confirm(`廣播後 ${who} 仍未到場，確定申請棄權？`)) return;
     updateMatch(x.m.id, r => { claim(r); if (r.absent) r.absent = { ...r.absent, req: Date.now() }; });
     render(); toast('已申請棄權，等待大會判定');
   }
