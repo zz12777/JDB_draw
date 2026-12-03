@@ -788,6 +788,7 @@ function viewRec(s) {
 // ---------------- 場控提醒 ----------------
 // 由賽程時間表推算（notices.js），大會可以改時間、改文字、刪除或自己加；時間到在上方提醒。
 const NOW = () => { const q = new URLSearchParams(location.search).get('now'); const d = q ? new Date(q) : new Date(); return Number.isNaN(d.getTime()) ? new Date() : d; };
+const impTime = at => { const d = new Date(at), p = n => String(n).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const hm = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const WEEK = '日一二三四五六';
 function dayName(s, d) {
@@ -1332,6 +1333,8 @@ function histClick(d) {
 // ---------------- 資料設定 ----------------
 function viewSetup(s) {
   const fileOf = ev => (s.events.find(x => x.name === ev) || {}).file || '';
+  const atOf = ev => (s.events.find(x => x.name === ev) || {}).at;
+  const impAt = (at, file) => `${at ? `${impTime(at)} 匯入` : ''}${file ? `<div class="muted">${esc(file)}</div>` : ''}`;
   return `<div class="panel"><h2>賽事</h2><div class="row">
       <label>名稱 <input type="text" data-set="title" value="${esc(s.title)}" style="width:120px"></label>
       <label>屆數 <input type="text" data-set="edition" value="${esc(s.edition)}" style="width:120px"></label>
@@ -1339,17 +1342,17 @@ function viewSetup(s) {
       <label>第一天 <input type="date" data-date="0" value="${esc((s.dates || [])[0] || '')}"></label>
       <label>第二天 <input type="date" data-date="1" value="${esc((s.dates || [])[1] || '')}"></label></div></div>
     <div class="panel"><div class="row"><h2 style="margin:0">匯入最終籤表（Excel 檔）</h2><span class="spacer"></span><label class="btn sm">${icon('upload')}一次選擇多個檔案<input type="file" accept=".xlsx" multiple hidden data-impall></label></div>
-      <table class="list"><thead><tr><th>項目</th><th>目前資料</th><th></th></tr></thead><tbody>
-      ${EVENT_ORDER.map(ev => { const e = D.events.find(x => x.name === ev); return `<tr><td><b>${ev}</b></td><td class="small">${e ? (e.team ? `${e.groups.length} 組，${e.groups.reduce((a, g) => a + g.teams.length, 0)} 隊` : `${e.matches.length + 1} 籤`) + `，共 ${e.matches.length} 場` + (fileOf(ev) ? `<div class="muted">${esc(fileOf(ev))}</div>` : '') : '<span class="muted">尚未匯入</span>'}</td>
+      <table class="list"><thead><tr><th>項目</th><th>匯入時間</th><th></th></tr></thead><tbody>
+      ${EVENT_ORDER.map(ev => { const e = D.events.find(x => x.name === ev); return `<tr><td><b>${ev}</b></td><td class="small">${e ? impAt(atOf(ev), fileOf(ev)) || '已匯入' : '<span class="muted">尚未匯入</span>'}</td>
         <td><label class="btn ghost sm">${icon('upload')}選擇檔案<input type="file" accept=".xlsx" hidden data-imp="${ev}"></label></td></tr>`; }).join('')}</tbody></table></div>
     <div class="panel"><h2>匯入參賽名單（Word 檔）</h2>
       <div class="row"><label class="btn ghost sm">${icon('upload')}選擇參賽名單<input type="file" accept=".docx" hidden data-roster></label>
-      <span class="small muted">${esc(s.rosterFile || '')}</span></div>
+      <span class="small">${impAt(s.rosterAt, s.rosterFile)}</span></div>
       ${rosterGuess.length ? `<p class="small">籤表隊名與名單寫法不同，已依校名對應，請確認：${esc(rosterGuess.join('、'))}</p>` : ''}
       ${rosterMiss.length ? `<p class="small" style="color:var(--red)">名單中找不到以下隊伍，排點時請直接輸入姓名：${esc(rosterMiss.join('、'))}</p>` : ''}</div>
     <div class="panel"><h2>匯入賽程時間表（Excel 檔）</h2>
       <div class="row"><label class="btn ghost sm">${icon('upload')}選擇賽程時間表<input type="file" accept=".xlsx" hidden data-sched></label>
-      <span class="small muted">${s.sched ? esc(s.sched.file || '') : ''}</span></div></div>
+      <span class="small">${s.sched ? impAt(s.sched.at, s.sched.file) : ''}</span></div></div>
     ${aclPanel(s)}
     <div class="panel"><div class="row"><h2 style="margin:0">裁判資料設定</h2><span class="spacer"></span><span class="small muted">${refSummary(s)}</span><button class="btn ghost sm" data-staffset>${icon('list')}${staffSetOpen ? '收合' : '展開'}</button></div>${staffSetOpen ? staffEditor(s, 'set') : ''}</div>
     ${parkPanel(s)}
@@ -1566,6 +1569,7 @@ function applyBracket(ev, sheets, fileName) {
       if (old && old.finalDone) e.finalDone = old.finalDone;
     }
     e.file = fileName || '';
+    e.at = Date.now();
     s.events = s.events.filter(x => x.name !== ev).concat(e);
   });
   return r;
@@ -1617,7 +1621,7 @@ async function importRoster(file) {
       if (u && same.length === 1 && mine.length === 1) { e.rosters[t] = same[0].v; hit++; guess.push(`${e.name} ${g.letter} 組「${t}」對應名單「${same[0].t}」`); } else miss.push(`${e.name} ${g.letter} 組「${t}」`);
     });
   }));
-  update(s => { s.rosterFile = file.name; });
+  update(s => { s.rosterFile = file.name; s.rosterAt = Date.now(); });
   rosterGuess = guess;
   rosterMiss = miss;
   const n = Object.values(found).reduce((a, x) => a + Object.keys(x).length, 0);
@@ -1901,7 +1905,7 @@ document.addEventListener('change', async ev => {
   else if (d.link) update(st => { st.refOpt = { ...(st.refOpt || {}), links: { ...((st.refOpt || {}).links || {}), [d.link]: t.value.trim() } }; });
   else if ('staff' in d) { const p = parseStaff(t.value); update(s => { s.staff = p.names; s.staffOrg = p.org; }); }
   else if ('sched' in d) {
-    if (t.files[0]) try { const slots = parseTimetable(await readWorkbookValues(await t.files[0].arrayBuffer())); const file = t.files[0].name; update(s => { s.sched = { file, slots }; }); toast(`賽程時間表已匯入：${slots.length} 個時段`); } catch (err) { toast(`匯入失敗：${err.message}`); }
+    if (t.files[0]) try { const slots = parseTimetable(await readWorkbookValues(await t.files[0].arrayBuffer())); const file = t.files[0].name; update(s => { s.sched = { file, slots, at: Date.now() }; }); toast(`賽程時間表已匯入：${slots.length} 個時段`); } catch (err) { toast(`匯入失敗：${err.message}`); }
   }
   else if ('roster' in d) { if (t.files[0]) await importRoster(t.files[0]); }
   else if ('restore' in d) {
