@@ -1405,8 +1405,34 @@ function teamList(s) {
   });
   return out;
 }
+/** 籤表已經沒有的隊名（例如隊名從「陽明交大(綠)」改成「陽明交大綠」）留下的舊權限；能對到新隊名的一併搬過去 */
+const bare = x => nm(x).replace(/[()（）]/g, '');
+function staleAcl(s) {
+  const list = teamList(s), keys = new Set(list.map(t => t.key)), acl = s.teamacl || {};
+  return Object.keys(acl).filter(k => !keys.has(k)).map(k => {
+    const i = k.indexOf('|'), ev = k.slice(0, i), team = k.slice(i + 1);
+    const to = list.find(t => t.ev === ev && bare(t.team) === bare(team));
+    return { key: k, team, to: to ? to.key : '', toName: to ? to.team : '' };
+  });
+}
+function fixStaleAcl(s) {
+  const acl = s.teamacl || {}, up = {};
+  staleAcl(s).forEach(x => {
+    Object.entries(acl[x.key] || {}).forEach(([mk, role]) => {
+      up[`myteams/${mk}/${x.key}`] = null;
+      if (x.to) {
+        const cur = (acl[x.to] || {})[mk];
+        // 新隊名已經有聯絡人時，舊的聯絡人改成共同編輯
+        const want = cur === 'owner' ? 'owner' : role === 'owner' && Object.values(acl[x.to] || {}).includes('owner') ? 'editor' : (cur || role);
+        up[`teamacl/${x.to}/${mk}`] = want; up[`myteams/${mk}/${x.to}`] = true;
+      }
+    });
+    up[`teamacl/${x.key}`] = null;
+  });
+  return up;
+}
 function aclPanel(s) {
-  const list = teamList(s), acl = s.teamacl || {};
+  const list = teamList(s), acl = s.teamacl || {}, stale = staleAcl(s);
   const own = k => Object.entries(acl[k] || {}).filter(([, v]) => v === 'owner').map(([e]) => e.replace(/,/g, '.'));
   const edList = k => Object.entries(acl[k] || {}).filter(([, v]) => v === 'editor').map(([e]) => e.replace(/,/g, '.'));
   const done = list.filter(t => own(t.key).length).length;
@@ -1416,6 +1442,8 @@ function aclPanel(s) {
     <p class="small muted">匯入報名表單回應（男子組、女子組、社會組可一次選多個檔案），依隊名帶入「聯絡人 email」欄的信箱，沒填的隊伍留空。信箱只存在資料庫，只有大會台與本人看得到。參賽隊伍登入 <b>nctu-ttc.tw/live/lineup.html</b> 填寫。</p>
     <div class="row"><label class="btn ghost sm">${icon('upload')}匯入報名表單回應<input type="file" accept=".xlsx,.csv" multiple hidden data-aclimp></label>
       <button class="btn ghost sm danger" data-aclwipe>清除全部權限與線上點單</button></div>
+    ${stale.length ? `<div class="alertbox" style="margin-top:8px"><div class="small">有 ${stale.length} 筆舊隊名的權限，籤表已經沒有這些隊名：${esc(stale.map(x => x.to ? `${x.team} → ${x.toName}` : `${x.team}（找不到對應）`).join('、'))}</div>
+      <div class="row" style="margin-top:6px;justify-content:flex-end"><button class="btn ghost sm" data-aclfix>整理舊隊名權限</button></div></div>` : ''}
     ${aclMiss.length ? `<p class="small" style="color:var(--red)">報名表中有這些隊名在籤表找不到，請手動填寫：${esc(aclMiss.join('、'))}</p>` : ''}
     <table class="list" style="margin-top:8px"><thead><tr><th>項目</th><th>隊伍</th><th>聯絡人信箱</th><th>共同編輯（聯絡人可自行增減，最多 3 個；大會台不限）</th></tr></thead><tbody>
     ${list.map(t => `<tr><td class="nowrap">${esc(t.ev)}</td><td>${esc(t.team)}</td><td><input type="email" data-aclown="${esc(t.key)}" value="${esc(own(t.key).join(', '))}" placeholder="未設定" style="width:100%;min-width:200px"></td><td><input type="text" data-acled="${esc(t.key)}" value="${esc(edList(t.key).join(', '))}" placeholder="以逗號分隔" style="width:100%;min-width:220px"></td></tr>`).join('')}
@@ -1682,6 +1710,11 @@ document.addEventListener('click', async ev => {
   }
   if ('callall' in d) { if (!confirm('把所有待廣播的都標成已廣播？')) return; const now = Date.now(); update(st => { (st.calls || []).forEach(c => { if (!c.done) { c.done = now; c.doneBy = deskName(); } }); }); return; }
   if (d.calldone) { const ts = Number(d.calldone); update(st => { const c = (st.calls || []).find(x => x.ts === ts); if (c && !c.done) { c.done = Date.now(); c.doneBy = deskName(); } }); return; }
+  if ('aclfix' in d) {
+    const st = getState(), n = staleAcl(st).length;
+    if (!n || !confirm(`把 ${n} 筆舊隊名的信箱搬到對應的新隊名，並刪除舊隊名？找不到對應的直接刪除。`)) return;
+    writePaths(fixStaleAcl(st)).then(() => toast('已整理舊隊名權限')).catch(err => toast(`整理失敗：${err.message || err}`)); return;
+  }
   if (d.uncall) { const ts = Number(d.uncall); update(st => { st.calls = (st.calls || []).filter(c => c.ts !== ts); }); toast('已收回這則廣播'); return; }
   if (d.recev) { recEv = d.recev; render(); return; }
   if (tab === 'rec' && d.mid && t.tagName !== 'BUTTON') { openModal('score', d.mid); return; }

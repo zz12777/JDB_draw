@@ -19,6 +19,12 @@ let draft = {};            // 填到一半的點單 {場次: [...]}
 const offs = [];
 
 /** 隊伍代號拆回項目與隊名（以籤表為準） */
+/** 這個隊伍代號在名單或籤表上找得到 */
+function knownTeam(key) {
+  const s = getState();
+  if ((s.events || []).some(e => Object.keys(e.rosters || {}).some(t => teamKey(e.name, t) === key))) return true;
+  return [...derive(s).byId.values()].some(m => m.team && [m.A, m.B].some(S => S && S.name && teamKey(m.ev, S.name) === key));
+}
 function teamInfo(key) {
   const s = getState();
   for (const e of s.events || []) for (const t of Object.keys(e.rosters || {})) if (teamKey(e.name, t) === key) return { ev: e.name, team: t, roster: [...new Set((e.rosters[t] || []).flat().filter(Boolean))] };
@@ -59,6 +65,9 @@ function render0() {
       <button class="btn ghost" data-out>改用其他帳號</button></div>`;
     return;
   }
+  // 只列出籤表上還有的隊伍（隊名改過時，舊隊名的權限不顯示）
+  const live = teams.filter(knownTeam);
+  if (live.length && live.length < teams.length) teams = live;
   if (!cur || !teams.includes(cur)) { cur = teams[0]; listenTeam(); }
   const info = teamInfo(cur);
   const owner = acl && acl[myKey()] === 'owner';
