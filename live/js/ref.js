@@ -101,12 +101,20 @@ function viewMatch() {
   const other = otherRef(m);
   if (other) {
     const was = (m.rec.reflog || []).some(e => Number(e.t) === table && e.n === name);
-    return `${head}<div class="panel"><h2>${was ? `本桌已由 ${esc(other)} 接手` : `本桌目前由 ${esc(other)} 記錄`}</h2>
-      <div class="row"><span class="spacer"></span><button class="btn" data-takeover>${was ? '我要接回' : '我是接手裁判'}</button></div></div>`;
+    // 原裁判請求支援、大會已派人：直接接手；其他情況要原裁判或大會台同意
+    const sent = sw && sw.sent, tk = (m.rec.tkreq || {})[table], mine = tk && tk.by === name;
+    const body = sent ? `<div class="row"><span class="spacer"></span><button class="btn" data-takeover>我是接手裁判</button></div>`
+      : mine && !tk.no ? `<div class="alertbox">${fmtTime(tk.ts)} 已請求接手，等待 ${esc(other)} 或大會台同意</div><button class="btn plain" data-tkcancel>取消請求</button>`
+      : `${mine && tk.no ? `<div class="alertbox">${esc(tk.noBy || other)} ${fmtTime(tk.no)} 沒有同意接手</div>` : ''}<div class="row"><span class="spacer"></span><button class="btn" data-tkreq>${was ? '請求接回' : '請求接手'}</button></div>`;
+    return `${head}<div class="panel"><h2>${was ? `本桌已由 ${esc(other)} 接手` : `本桌目前由 ${esc(other)} 記錄`}</h2>${body}</div>`;
   }
+  // 有人請求接手本桌：原裁判可以同意或拒絕
+  const tk = (m.rec.tkreq || {})[table];
+  const askPanel = tk && !tk.no && tk.by !== name ? `<div class="panel" id="tkask"><div class="alertbox"><b>${esc(tk.by)}</b> ${fmtTime(tk.ts)} 請求接手第 ${table} 桌</div>
+    <div class="row"><button class="btn ghost" data-tkno>拒絕</button><span class="spacer"></span><button class="btn" data-tkok>同意，交給 ${esc(tk.by)}</button></div></div>` : '';
   if (m.team && point == null) {
     const def = x.point;
-    return `${head}<div class="panel"><h2>請選擇要記錄的點</h2>
+    return `${askPanel}${head}<div class="panel"><h2>請選擇要記錄的點</h2>
       ${POINTS.map((p, i) => { const r = m.result.pts[i]; const pt = (m.rec.pts || [])[i] || {};
         return `<button class="tcell ptsel ${r.winner ? 'fin' : def === i ? 'busy' : ''}" style="margin-bottom:6px" data-point="${i}"><span class="t">${i + 1}</span>
           <span class="who">第${'一二三四五'[i]}點${pt.table ? ` <span class="tchip">第 ${pt.table} 桌</span>` : ''}<br>${esc(lineName(lu.a, i))} vs ${esc(lineName(lu.b, i))}</span>
@@ -114,7 +122,7 @@ function viewMatch() {
   }
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
   const pa = m.team ? lineName(lu.a, point) : an, pb = m.team ? lineName(lu.b, point) : bn;
-  return `${head}<div class="panel">
+  return `${askPanel}${head}<div class="panel">
     <div class="row"><h2 style="margin:0">${m.team ? `第${'一二三四五'[point]}點` : '各局比分'}</h2><span class="spacer"></span>${m.team ? '<button class="btn ghost sm" data-points>選擇其他點</button>' : ''}</div>
     <div class="gamerow small muted" style="margin-top:8px"><span></span><span class="gname" data-gn="a">${two(pa)}</span><span class="gname" data-gn="b">${two(pb)}</span><span></span></div>
     ${[0, 1, 2, 3, 4].map(gi => `<div class="gamerow"><span class="small">第${'一二三四五'[gi]}局</span>
@@ -181,6 +189,8 @@ function refresh() {
   const tot = $('#tot');
   if (!x) return;
   const m = x.m;
+  const tq = (m.rec.tkreq || {})[table];
+  if (tq && !tq.no && tq.by !== name && !otherRef(m) && !$('#tkask')) { document.activeElement && document.activeElement.blur(); setTimeout(render, 0); return; }
   if (tot) tot.textContent = `${m.score[0]} : ${m.score[1]}`;
   // 分出勝負不自動跳轉：按鈕改成「本場結束，勝方簽名」，由裁判確認後再按
   const db = $('#donebtn'); if (db) { const t = doneText(m); db.style.display = t ? '' : 'none'; db.querySelector('span').textContent = t; }
@@ -219,6 +229,10 @@ document.addEventListener('click', ev => {
     // 只是點進來看不會登記；第一次記錄（輸入比分、回報、請求支援、結束）或按「我是接手裁判」才登記為本桌裁判
     swapAsk = false; render(); }
   else if ('takeover' in d) { const x = curX(); if (x) updateMatch(x.m.id, r => claim(r)); toast('已接手本桌，大會台會收到裁判更換通知'); }
+  else if ('tkreq' in d) { const x = curX(); if (x) updateMatch(x.m.id, r => { r.tkreq = { ...(r.tkreq || {}), [table]: { by: name, ts: Date.now() } }; }); render(); toast('已送出接手請求'); }
+  else if ('tkcancel' in d) { const x = curX(); if (x) updateMatch(x.m.id, r => { if (r.tkreq) { delete r.tkreq[table]; if (!Object.keys(r.tkreq).length) delete r.tkreq; } }); render(); }
+  else if ('tkno' in d) { const x = curX(); if (x) updateMatch(x.m.id, r => { const q = (r.tkreq || {})[table]; if (q) r.tkreq[table] = { ...q, no: Date.now(), noBy: name }; }); render(); }
+  else if ('tkok' in d) { const x = curX(); if (x) { updateMatch(x.m.id, r => handTo(r, table)); table = null; point = null; curMid = null; saveLast(); render(); toast('已交接，本桌改由接手裁判記錄'); } }
   else if ('swapask' in d) { swapAsk = true; render(); }
   else if ('swapno' in d) { swapAsk = false; render(); }
   else if (d.swap || 'swapcancel' in d) {
@@ -326,11 +340,20 @@ window.addEventListener('popstate', () => {
 // 記住正在記錄的球桌：頁面被關掉後重新點連結，會直接回到這一桌（3 小時內）
 const LAST_KEY = 'jdb-ref-last';
 /** 登記自己是這一桌的裁判；換人時記下交接（大會台會收到裁判更換確認），原本的替換請求就結束 */
+/** 同意接手：把本桌交給請求接手的裁判（原裁判或大會台都可以做） */
+function handTo(r, t) {
+  const q = (r.tkreq || {})[t]; if (!q) return;
+  r.refs = r.refs || {}; r.refs[t] = q.by;
+  r.reflog = (r.reflog || []).concat({ t, n: q.by, ts: Date.now() }).slice(-40);
+  delete r.tkreq[t]; if (!Object.keys(r.tkreq).length) delete r.tkreq;
+  if (r.swap && r.swap[t]) { delete r.swap[t]; if (!Object.keys(r.swap).length) delete r.swap; }
+}
 function claim(r) {
   if ((r.refs || {})[table] === name) return;
   r.refs = r.refs || {}; r.refs[table] = name;
   r.reflog = (r.reflog || []).concat({ t: table, n: name, ts: Date.now() }).slice(-40);
   if (r.swap && r.swap[table] && r.swap[table].by !== name) { delete r.swap[table]; if (!Object.keys(r.swap).length) delete r.swap; }
+  if (r.tkreq && r.tkreq[table]) { delete r.tkreq[table]; if (!Object.keys(r.tkreq).length) delete r.tkreq; }
 }
 /** 這一桌目前由別人記錄（自己不是本桌裁判） */
 const otherRef = m => { const h = (m.rec.refs || {})[table]; return h && h !== name ? h : ''; };

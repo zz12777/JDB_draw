@@ -46,7 +46,7 @@ function render() {
   // 每台電腦只跳一次（記在這台電腦），重新整理不會再跳；紅框提醒要按確認才會消失
   if (handSeen == null) { try { handSeen = Number(localStorage.getItem('jdb-hand-seen') || 0); } catch (e) { handSeen = 0; } }
   if (newest > handSeen) { handSeen = newest; try { localStorage.setItem('jdb-hand-seen', String(newest)); } catch (e) { /* 略過 */ } const x = hands[0]; if (Date.now() - x.ts < 30 * 60000) toast(`第 ${x.t} 桌裁判 ${fmtTime(x.ts)} 由 ${x.from} 換成 ${x.to}，請到「裁判」分頁確認`, 8000); }
-  const swN = swapList().filter(x => !x.sw.sent).length + hands.length;
+  const swN = swapList().filter(x => !x.sw.sent).length + hands.length + tkList().length;
   const due = dueNotices(s).length, rep = [...D.byId.values()].filter(m => m.status === 'reported').length;
   const fbNew = fbNewest(s) > fbSeen;
   const badge = k => (k === 'setup' && fbNew ? '<span class="ndot" title="有新的問題與建議回報"></span>' : k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
@@ -1072,6 +1072,18 @@ function swapList() {
   D.byId.forEach(m => { if (m.status !== 'playing') return; Object.entries(m.rec.swap || {}).forEach(([t, sw]) => { if (sw) out.push({ m, t: Number(t), sw }); }); });
   return out.sort((a, b) => a.sw.ts - b.sw.ts);
 }
+/** 接手請求：還沒得到原裁判同意的，大會台可以代為同意 */
+function tkList() {
+  const out = [];
+  D.byId.forEach(m => { if (m.status !== 'playing' && m.status !== 'reported') return; Object.entries(m.rec.tkreq || {}).forEach(([t, q]) => { if (q && !q.no) out.push({ m, t: Number(t), q }); }); });
+  return out.sort((a, b) => a.q.ts - b.q.ts);
+}
+function tkPanel() {
+  const l = tkList();
+  if (!l.length) return '';
+  return `<div class="panel handp"><h2 style="color:var(--red)">接手請求</h2>${l.map(({ m, t, q }) => `<div class="handrow"><span>第 ${t} 桌　${esc(m.ev)} ${esc(m.no)}　${fmtTime(q.ts)} <b>${esc(q.by)}</b> 請求接手（目前 ${esc((m.rec.refs || {})[t] || '未登記')}）</span>
+    <button class="btn sm" data-tkok="${esc(m.id)}|${t}">${icon('check')}同意接手</button><button class="btn ghost sm" data-tkno="${esc(m.id)}|${t}">拒絕</button></div>`).join('')}</div>`;
+}
 function swapPanel() {
   const l = swapList();
   if (!l.length) return '';
@@ -1206,7 +1218,7 @@ function viewRefs(s) {
     const isXs = xs && t >= xs.from && t <= xs.to;
     return `<div class="rcell ${on ? (n ? 'on' : 'none') : 'idle'} ${sw ? 'swap' : ''} ${isXs ? 'xs' : ''}"><b>${t}${isXs ? '<span class="xst">香山</span>' : ''}</b>${on ? (n ? `<span>${staff.includes(n) ? orgTag(s, n) : ''}</span><span class="rn">${esc(n)}</span>` : '<span class="rn">未登記</span>') : '<span class="rn muted">空桌</span>'}${sw ? `<small>請求替換</small>` : ''}</div>`;
   }).join('')}</div></div>`;
-  return wrap(`${handPanel(s)}${swapPanel()}${strip}
+  return wrap(`${tkPanel()}${handPanel(s)}${swapPanel()}${strip}
     <div class="panel"><h2>可擔任裁判（${free.length}）</h2>
       ${staff.length ? (free.length ? cols(free) : '<p class="small muted">目前沒有空閒的裁判。</p>') : '<p class="muted small">請先按「裁判資料設定」輸入自己人裁判名單，香山裁判也在那裡新增。</p>'}</div>
     ${spare.length ? `<div class="panel"><h2>人手不足時可支援（${spare.length}）</h2><p class="small muted">還沒要打的人和體資。滑鼠移到姓名上（平板點一下姓名）可以看到他的下一場。</p>${cols(spare, true)}</div>` : ''}
@@ -1697,6 +1709,18 @@ document.addEventListener('click', async ev => {
   if (d.staffset !== undefined) { staffSetOpen = !staffSetOpen; render(); return; }
   if (d.parkopen !== undefined) { parkOpen = !parkOpen; render(); return; }
   if ('staffopen' in d) { staffOpen = !staffOpen; render(); return; }
+  if (d.tkok || d.tkno) {
+    const v = d.tkok || d.tkno, i = v.lastIndexOf('|'), mid = v.slice(0, i), t = v.slice(i + 1);
+    updateMatch(mid, r => {
+      const q = (r.tkreq || {})[t]; if (!q) return;
+      if (d.tkno) { r.tkreq[t] = { ...q, no: Date.now(), noBy: deskName() }; return; }
+      r.refs = r.refs || {}; r.refs[t] = q.by;
+      r.reflog = (r.reflog || []).concat({ t: Number(t), n: q.by, ts: Date.now() }).slice(-40);
+      delete r.tkreq[t]; if (!Object.keys(r.tkreq).length) delete r.tkreq;
+      if (r.swap && r.swap[t]) { delete r.swap[t]; if (!Object.keys(r.swap).length) delete r.swap; }
+    });
+    toast(d.tkok ? '已同意接手' : '已拒絕'); return;
+  }
   if (d.swapsent || d.swapclear) {
     const v = d.swapsent || d.swapclear, i = v.lastIndexOf('|'), mid = v.slice(0, i), t = v.slice(i + 1);
     updateMatch(mid, r => { if (!r.swap || !r.swap[t]) return; if (d.swapsent) r.swap[t] = { ...r.swap[t], sent: Date.now() }; else { delete r.swap[t]; if (!Object.keys(r.swap).length) delete r.swap; } });
