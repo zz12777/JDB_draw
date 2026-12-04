@@ -15,7 +15,9 @@ try {
   au.onAuthStateChanged(auth, async user => {
     let ok = !!user && ADMINS.includes(user.email);
     if (user && !ok) {
-      try { const v = (await db.get(db.ref(db.getDatabase(app), `admins/${key(user.email)}`))).val(); ok = !!v && v.until > Date.now(); } catch (e) { ok = false; }
+      // 查完就斷線：抽籤系統開著也不佔資料庫同時連線名額
+      const d = db.getDatabase(app);
+      try { db.goOnline(d); const v = (await db.get(db.ref(d, `admins/${key(user.email)}`))).val(); ok = !!v && v.until > Date.now(); } catch (e) { ok = false; } finally { db.goOffline(d); }
     }
     if (ok) {
       gate.hidden = true;

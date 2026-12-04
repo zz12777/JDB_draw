@@ -30,8 +30,10 @@ au.onAuthStateChanged(auth, async user => {
   st.admin = st.base; st.until = null;
   if (off) { off(); off = null; }
   if (user && !st.base) {
-    try { const v = (await db.get(db.ref(database, `admins/${key(user.email)}`))).val(); if (v && v.until > Date.now()) { st.admin = true; st.until = v.until; } } catch (e) { /* 沒有權限 */ }
+    // 有期限的管理員只查一次就斷線，不佔資料庫同時連線名額
+    try { db.goOnline(database); const v = (await db.get(db.ref(database, `admins/${key(user.email)}`))).val(); if (v && v.until > Date.now()) { st.admin = true; st.until = v.until; } } catch (e) { /* 沒有權限 */ } finally { db.goOffline(database); }
   }
+  if (st.base) db.goOnline(database);
   if (st.base) off = db.onValue(db.ref(database, 'admins'), s => { st.list = s.val() || {}; render(); }, err => { st.error = /permission/i.test(err.message) ? '無法讀取管理員名單：資料庫規則尚未更新。請把 live/database.rules.json 的內容貼到 Firebase 的 Realtime Database 規則並發布。' : err.message; render(); });
   render();
 });
@@ -235,11 +237,11 @@ document.addEventListener('click', async ev => {
   if ('vcancel' in d) { cr.img = null; drawBrand(); return; }
   if ('vsave' in d) {
     const b = { logo: exportImg(360, 'image/webp'), icon: exportImg(64, 'image/png') };
-    try { await db.set(db.ref(database, 'branding'), b); cr.saved = b; cr.img = null; refreshBrand(b); drawBrand(); render(); toast('新版視覺已套用'); }
+    try { db.goOnline(database); await db.set(db.ref(database, 'branding'), b); cr.saved = b; cr.img = null; refreshBrand(b); drawBrand(); render(); toast('新版視覺已套用'); }
     catch (err) { toast(/permission/i.test(err.message) ? '儲存失敗：資料庫規則尚未更新' : `儲存失敗：${err.message}`); }
     return;
   }
-  if ('vreset' in d) { try { await db.remove(db.ref(database, 'branding')); refreshBrand(null); location.reload(); } catch (err) { toast(`失敗：${err.message}`); } return; }
+  if ('vreset' in d) { try { db.goOnline(database); await db.remove(db.ref(database, 'branding')); refreshBrand(null); location.reload(); } catch (err) { toast(`失敗：${err.message}`); } return; }
   if ('signin' in d) au.signInWithPopup(auth, new au.GoogleAuthProvider()).catch(err => toast(`登入失敗：${err.message}`));
   else if ('signout' in d) { ev.preventDefault(); au.signOut(auth); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); toast('已複製網址'); } catch (e) { toast('無法複製，請手動選取'); } }

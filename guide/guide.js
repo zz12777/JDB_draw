@@ -15,18 +15,21 @@ const [{ initializeApp }, db, au] = await Promise.all([import(`${SDK}firebase-ap
 const app = initializeApp(FIREBASE);
 const database = db.getDatabase(app);
 const auth = au.getAuth(app);
+// 只在讀寫時連線，讀完就斷開，開著這頁不佔資料庫同時連線名額
+const once = async fn => { db.goOnline(database); try { return await fn(); } finally { db.goOffline(database); } };
+db.goOffline(database);
 
 au.onAuthStateChanged(auth, async user => {
   st.ready = true; st.user = user ? user.email : null; st.admin = !!user && ADMINS.includes(user.email); st.data = null; st.loaded = false; st.error = '';
   if (user && !st.admin) {
-    try { const v = (await db.get(db.ref(database, `admins/${key(user.email)}`))).val(); st.admin = !!v && v.until > Date.now(); } catch (e) { /* 沒有權限 */ }
+    try { const v = (await once(() => db.get(db.ref(database, `admins/${key(user.email)}`)))).val(); st.admin = !!v && v.until > Date.now(); } catch (e) { /* 沒有權限 */ }
   }
   render();
   if (st.admin) load();
 });
 
 async function load() {
-  try { st.data = (await db.get(db.ref(database, 'guide'))).val(); }
+  try { st.data = (await once(() => db.get(db.ref(database, 'guide')))).val(); }
   catch (e) { st.error = /permission/i.test(e.message) ? '無法讀取：資料庫規則尚未更新。' : `讀取失敗：${e.message}`; }
   st.loaded = true; render();
 }
@@ -101,7 +104,8 @@ async function upload(file) {
   try {
     if (/\.md$/i.test(file.name)) {
       st.busy = '上傳中';  render();
-      await db.update(db.ref(database, 'guide'), { md: await file.text(), at: db.serverTimestamp(), by: st.user });
+      const text = await file.text();
+      await once(() => db.update(db.ref(database, 'guide'), { md: text, at: db.serverTimestamp(), by: st.user }));
     } else {
       st.busy = '讀取 zip'; render();
       const zip = await JSZip.loadAsync(file);
@@ -112,7 +116,8 @@ async function upload(file) {
       const pics = files.filter(f => /\.(jpe?g|png|webp|gif)$/i.test(f.name));
       for (let i = 0; i < pics.length; i++) { st.busy = `處理截圖 ${i + 1}/${pics.length}`; render(); img[imgKey(pics[i].name)] = await shrink(await pics[i].async('blob')); }
       st.busy = '上傳中'; render();
-      await db.set(db.ref(database, 'guide'), { md: await md.async('string'), img, at: db.serverTimestamp(), by: st.user });
+      const text = await md.async('string');
+      await once(() => db.set(db.ref(database, 'guide'), { md: text, img, at: db.serverTimestamp(), by: st.user }));
     }
     st.busy = ''; toast('已更新'); await load();
   } catch (e) { st.busy = ''; render(); toast(`更新失敗：${/permission/i.test(e.message) ? '資料庫規則尚未更新' : e.message}`); }
