@@ -36,7 +36,7 @@ const imgKey = n => n.replace(/^.*\//, '').replace(/[.#$/[\]]/g, '_');
 
 function render() {
   $('#top').innerHTML = `<img src="${base}live/img/logo.png" alt="" data-brand><div><h1>交大盃</h1><div class="sub">功能總覽</div></div><span class="spacer"></span>
-    <div class="top-actions">${st.admin ? sysNav('', base) : ''}${st.user ? `<div class="top-group"><a href="#" data-signout title="${esc(st.user)}">登出</a></div>` : ''}</div>`;
+    <div class="top-actions">${st.admin ? sysNav('guide', base) : ''}${st.user ? `<div class="top-group"><a href="#" data-signout title="${esc(st.user)}">登出</a></div>` : ''}</div>`;
   if (!st.ready) return;
   if (!st.admin) {
     $('#main').innerHTML = `<div class="login"><img src="${base}live/img/logo.png" alt="" data-brand><h2>功能總覽</h2>
@@ -73,14 +73,18 @@ function draw(d) {
   });
   doc.querySelectorAll('a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
   // 章節與目錄
-  const hs = [...doc.querySelectorAll('h2')];
+  // 大章（h2）與小節（h3）都編上錨點；對應到某個頁面的標題旁放開啟按鈕
+  const hs = [...doc.querySelectorAll('h2, h3')];
   hs.forEach((h, i) => {
     h.id = `s${i + 1}`;
-    const name = h.textContent.replace(/^[一二三四五六七八九十]+、/, '');
+    const name = h.textContent.replace(/^[一二三四五六七八九十]+、/, '').trim();
     const pg = PAGES.find(([t]) => name.startsWith(t));
     if (pg) h.insertAdjacentHTML('beforeend', ` <a class="btn ghost sm gopen" href="${base}${pg[1]}" target="_blank" rel="noopener" title="開啟${esc(pg[0])}">${icon('external')}</a>`);
   });
-  $('#toc').innerHTML = `<details${innerWidth > 800 ? ' open' : ''}><summary><b>目錄</b></summary><ol>${hs.map(h => `<li><a href="#${h.id}">${esc(h.childNodes[0].textContent.trim())}</a></li>`).join('')}</ol></details>`;
+  const label = h => esc(h.childNodes[0].textContent.trim());
+  const items = [];
+  hs.forEach(h => { if (h.tagName === 'H2') items.push({ h, sub: [] }); else if (items.length) items[items.length - 1].sub.push(h); });
+  $('#toc').innerHTML = `<details${innerWidth > 800 ? ' open' : ''}><summary><b>目錄</b></summary><ul>${items.map(x => `<li><a href="#${x.h.id}">${label(x.h)}</a>${x.sub.length ? `<ul>${x.sub.map(h => `<li><a href="#${h.id}">${label(h)}</a></li>`).join('')}</ul>` : ''}</li>`).join('')}</ul></details>`;
   if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
 }
 

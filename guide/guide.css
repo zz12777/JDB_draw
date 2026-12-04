@@ -1,15 +1,19 @@
 .gbar { margin-bottom: 10px; }
-.gwrap { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.gmain { max-width: 1560px; }
+.gwrap { display: grid; grid-template-columns: 250px 1fr; gap: 16px; align-items: start; }
 .gtoc { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; font-size: 14px; }
-.gtoc ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.9; }
+.gtoc ul { list-style: none; margin: 8px 0 0; padding: 0; line-height: 1.8; }
+.gtoc ul ul { margin: 0 0 6px; padding-left: 14px; font-size: 13px; }
+.gtoc ul ul a { color: var(--muted); }
+.gtoc > details > ul > li { margin-top: 4px; }
 .gtoc a { color: var(--ink); text-decoration: none; }
 .gtoc a:hover { color: var(--blue); text-decoration: underline; }
 .gdoc { min-width: 0; line-height: 1.75; font-size: 15px; }
 .gdoc h1 { color: var(--blue); margin-top: 0; }
 .gdoc h2 { color: var(--blue); border-bottom: 2px solid var(--yellow); padding-bottom: 4px; margin-top: 32px; scroll-margin-top: 8px; display: flex; align-items: center; gap: 8px; }
 .gdoc h3 { margin-top: 22px; }
-.gdoc img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
-.gdoc table { border-collapse: collapse; width: 100%; font-size: 14px; display: block; overflow-x: auto; }
+.gdoc img { max-width: min(100%, 960px); display: block; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
+.gdoc table { border-collapse: collapse; width: 100%; font-size: 14px; }
 .gdoc th, .gdoc td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 .gdoc th { background: var(--blue-soft); }
 .gdoc code { background: #f1f4f9; padding: 1px 5px; border-radius: 4px; font-size: .92em; word-break: break-all; }
@@ -19,5 +23,6 @@
 @media (max-width: 800px) {
   .gwrap { grid-template-columns: 1fr; }
   .gtoc { position: static; max-height: none; }
+  .gdoc table { display: block; overflow-x: auto; }
 }
 .gtoc summary { cursor: pointer; }
