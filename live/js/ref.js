@@ -48,6 +48,11 @@ function viewTables(s) {
  */
 function curX() {
   const x = D.tables.get(table);
+  // 重新整理或重新點這桌：自己記錄、已打完還沒送出的場次優先（大會可能已經派下一場到這桌）
+  if (!curMid) {
+    const mine = [...D.byId.values()].find(m => m.status === 'reported' && !m.rec.fin && m.tables.map(Number).includes(Number(table)) && name && (m.rec.refs || {})[table] === name);
+    if (mine && !(x && x.m.id === mine.id)) { curMid = mine.id; return { m: mine, point: null, idle: false }; }
+  }
   if (!curMid || (x && x.m.id === curMid)) return x;
   const m = D.byId.get(curMid);
   if (!m) return x;
