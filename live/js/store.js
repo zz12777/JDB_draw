@@ -235,7 +235,6 @@ async function sdkRemote() {
   db.onValue(at('pub/meta'), s => receive('meta', s.val()), fail);
   db.onValue(at('pub/events'), s => receive('events', s.val()), fail);
   db.onValue(at('pub/m'), s => receive('m', s.val()), fail);
-  if (ROLE === 'desk' || ROLE === 'checkin') db.onValue(at('parking'), s => receive('parking', s.val()), fail);
   if (ROLE === 'desk' || ROLE === 'ref') db.onValue(at('pub/refgen'), s => receive('refgen', s.val()), fail);
   // 裁判紀錄區：用匿名身分登入，輸入密碼後才能記分（大會台換密碼，舊的立刻失效）
   if (au && ROLE === 'ref') {
@@ -257,6 +256,8 @@ async function sdkRemote() {
       offs.forEach(f => f()); offs = [];
       if (auth.isAdmin) offs = [db.onValue(at('desk/calls'), s => receive('calls', s.val()), fail), db.onValue(at('desk/staff'), s => receive('staff', s.val()), fail), db.onValue(at('desk/staffOrg'), s => receive('staffOrg', s.val()), fail), db.onValue(at('desk/refOpt'), s => receive('refOpt', s.val()), fail), db.onValue(at('desk/lu'), s => receive('dlu', s.val()), fail), db.onValue(at('desk/receipt'), s => receive('receipt', s.val()), fail), db.onValue(at('olu'), s => receive('olu', s.val()), fail), db.onValue(at('checkin'), s => receive('checkin', s.val() || {}), fail), db.onValue(at('teamacl'), s => receive('teamacl', s.val()), fail), db.onValue(at('nudge'), s => receive('nudge', s.val()), fail), db.onValue(at('desk/refcode'), s => receive('refcode', s.val()), fail), db.onValue(at('desk/notices'), s => receive('notices', s.val()), fail),
         db.onValue(at('pub/calls'), s => receive('pcalls', s.val() ?? ''), fail)];
+      // 停車證只有大會台與簽到處（管理員）讀得到
+      if (auth.isAdmin && (ROLE === 'desk' || ROLE === 'checkin')) offs.push(db.onValue(at('parking'), s => receive('parking', s.val()), fail));
       if (auth.isAdmin && ROLE === 'desk') offs.push(db.onValue(at('feedback'), s => receive('feedback', s.val()), fail));
       emitAuth();
     });

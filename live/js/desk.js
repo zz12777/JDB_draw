@@ -1195,7 +1195,7 @@ function staffEditor(s, where) {
   };
   return sec('裁判密碼', `<p class="small muted">密碼外流時按「更換」，所有裁判都要重新輸入。</p>
     <div class="row">${rc ? `<span>目前密碼 <b style="font-size:20px;letter-spacing:2px">${esc(rc)}</b></span>` : '<span class="small" style="color:var(--red)">尚未設定，任何拿到連結的人都能記分</span>'}
-      <input type="text" inputmode="numeric" id="rc-new" placeholder="自訂，留空自動產生 6 位數" maxlength="12" style="width:220px">
+      <input type="text" inputmode="numeric" id="rc-new" placeholder="自訂至少 8 碼，留空自動產生" maxlength="12" style="width:220px">
       <button class="btn sm" data-refcode>${icon('shuffle')}${rc ? '更換' : '設定'}</button>
       ${rc ? `<button class="btn ghost sm" data-refcode-off>取消密碼</button>` : ''}</div>`, true)
     + sec('自己人裁判名單', `<p class="small muted">用【交大】【陽明】【香山】【體資】【大會】當標題，標題下面接姓名，一行一位。</p>
@@ -1738,7 +1738,9 @@ document.addEventListener('click', async ev => {
     return;
   }
   if ('refcode' in d) {
-    const v = ($('#rc-new').value || '').trim().replace(/\s/g, '') || String(Math.floor(100000 + Math.random() * 900000));
+    // 至少 8 碼：6 位數只有一百萬種組合，有人用程式一直猜可能猜得到
+    const v = ($('#rc-new').value || '').trim().replace(/\s/g, '') || String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
+    if (v.length < 8) { toast('裁判密碼至少 8 碼'); return; }
     if (getState().refcode && !confirm(`更換成 ${v}？所有裁判都要重新輸入密碼。`)) return;
     setRefCode(v).then(() => toast(`裁判密碼：${v}`)).catch(err => toast(`設定失敗：${err.message || err}`)); return;
   }
