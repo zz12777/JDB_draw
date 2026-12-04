@@ -14,6 +14,7 @@ import { parseFinalBracket } from '../../js/finalparse.js';
 import { readRosterDocx } from './roster.js';
 import { bracketSvg } from './tree.js';
 import { normalizeTeamName, unitFromTeam, looseKey } from '../../js/schools.js';
+import { trackGameEdits, glogAdd, glogHtml } from './glog.js';
 
 let tab = 'ctrl';
 let curEv = null;
@@ -647,7 +648,7 @@ function scoreModal(m) {
   return `<div class="modal"><div class="row"><h2>${EVENT_FULL[m.ev]} ${esc(m.no)}　成績</h2>${chip(m)}${m.status === 'playing' && m.tables.length ? `<span class="small muted">第 ${m.tables.join('、')} 桌</span>` : ''}<span class="spacer"></span><button class="btn ghost sm" data-close aria-label="關閉" title="關閉">${icon('close')}</button></div>
     <div class="duel scduel"><div class="n r gname" id="sc-na">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n gname" id="sc-nb">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
-    ${refLine(m, byBtn)}${byLegend}
+    ${refLine(m, byBtn)}${glogHtml(m)}${byLegend}
     <div class="pts">${body}</div>${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
@@ -1195,7 +1196,7 @@ function staffEditor(s, where) {
   };
   return sec('裁判密碼', `<p class="small muted">密碼外流時按「更換」，所有裁判都要重新輸入。</p>
     <div class="row">${rc ? `<span>目前密碼 <b style="font-size:20px;letter-spacing:2px">${esc(rc)}</b></span>` : '<span class="small" style="color:var(--red)">尚未設定，任何拿到連結的人都能記分</span>'}
-      <input type="text" inputmode="numeric" id="rc-new" placeholder="自訂至少 8 碼，留空自動產生" maxlength="12" style="width:220px">
+      <input type="text" inputmode="numeric" id="rc-new" placeholder="自訂，留空自動產生 6 位數" maxlength="12" style="width:220px">
       <button class="btn sm" data-refcode>${icon('shuffle')}${rc ? '更換' : '設定'}</button>
       ${rc ? `<button class="btn ghost sm" data-refcode-off>取消密碼</button>` : ''}</div>`, true)
     + sec('自己人裁判名單', `<p class="small muted">用【交大】【陽明】【香山】【體資】【大會】當標題，標題下面接姓名，一行一位。</p>
@@ -1738,9 +1739,7 @@ document.addEventListener('click', async ev => {
     return;
   }
   if ('refcode' in d) {
-    // 至少 8 碼：6 位數只有一百萬種組合，有人用程式一直猜可能猜得到
-    const v = ($('#rc-new').value || '').trim().replace(/\s/g, '') || String(10000000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000000);
-    if (v.length < 8) { toast('裁判密碼至少 8 碼'); return; }
+    const v = ($('#rc-new').value || '').trim().replace(/\s/g, '') || String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
     if (getState().refcode && !confirm(`更換成 ${v}？所有裁判都要重新輸入密碼。`)) return;
     setRefCode(v).then(() => toast(`裁判密碼：${v}`)).catch(err => toast(`設定失敗：${err.message || err}`)); return;
   }
@@ -1993,6 +1992,11 @@ subscribe((s, local) => {
 onAuth(a => { if (a.error && (a.isAdmin || !a.cloud)) toast(a.error); bgRender(); });
 setInterval(() => { const a = document.activeElement; if (!modal && !(a && /INPUT|SELECT/.test(a.tagName))) bgRender(); }, 30000);
 setInterval(noticePop, 15000);
+// 大會台在成績視窗改掉已有完整比分的局：同樣記入比分修改紀錄
+trackGameEdits({
+  key: t => t.dataset.g.split('|').slice(0, 2).join('|'),
+  save: (t, f, to) => { if (!modal || modal.kind !== 'score') return; const [pi, gi] = t.dataset.g.split('|').map(Number), m = D.byId.get(modal.mid); if (!m) return; updateMatch(m.id, r => glogAdd(r, { ts: Date.now(), n: deskName(), p: m.team ? pi : null, gi, f, t: to })); },
+});
 render();
 // 可收合區塊的標題列也能用鍵盤展開
 document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('phead')) { ev.preventDefault(); ev.target.click(); } });

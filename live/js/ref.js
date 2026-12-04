@@ -2,6 +2,7 @@
 import { derive, sideText, EVENT_FULL, POINTS, gameInvalid, gameWinner, fmtTime } from './model.js';
 import { getState, subscribe, updateMatch, onAuth, refUnlock, writePaths, LOCAL } from './store.js';
 import { esc, $, $$, icon, toast, tableMap, header, lineName, whenFree } from './ui.js';
+import { trackGameEdits, glogAdd } from './glog.js';
 
 const NAME_KEY = 'jdb-ref-name';
 let name = localStorage.getItem(NAME_KEY) || '';
@@ -321,6 +322,11 @@ document.addEventListener('input', ev => {
     o.gb = o.gb || []; o.gb[gi] = name; for (let i = 0; i < o.gb.length; i++) if (o.gb[i] == null) o.gb[i] = '';
     for (let i = 0; i < games.length; i++) if (!games[i]) games[i] = ['', ''];
   });
+});
+// 已有完整比分的局被改掉：記下改前、改後與裁判姓名
+trackGameEdits({
+  key: t => t.dataset.g.split('|')[0],
+  save: (t, f, to) => { const x = curX(); if (!x) return; const gi = Number(t.dataset.g.split('|')[0]), p = x.m.team ? point : null; updateMatch(x.m.id, r => glogAdd(r, { ts: Date.now(), n: name, p, gi, f, t: to })); },
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'rn') $('[data-setname]').click(); if (ev.key === 'Enter' && ev.target.id === 'rp') $('#rn').focus(); });
 
