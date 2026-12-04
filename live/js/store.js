@@ -133,6 +133,14 @@ export function replaceState(s) {
 }
 /** 裁判密碼：裁判頁輸入密碼（正確才會成功）；本機測試直接比對 */
 let refUnlockImpl = null;
+// 目前連線名單：每個連上資料庫的頁面報到（角色、姓名、球桌），斷線時資料庫自動移除
+let presImpl = null, refConnectImpl = null;
+const pres = { n: '', t: '' };
+export function setPresence(p) { Object.assign(pres, p); if (presImpl) presImpl(); }
+/** 裁判紀錄區：填好姓名（沒有密碼時）才連線 */
+export function refConnect(on) { if (refConnectImpl) refConnectImpl(on); }
+const onlineFns = new Set();
+export function onOnline(fn) { onlineFns.add(fn); return () => onlineFns.delete(fn); }
 export function refUnlock(code) {
   if (LOCAL) return String(code) === String(state.refcode || '') ? Promise.resolve() : Promise.reject(new Error('密碼錯誤'));
   if (!refUnlockImpl) return Promise.reject(new Error('尚未連線'));
@@ -225,14 +233,30 @@ async function sdkRemote() {
   const database = db.getDatabase(app);
   const at = p => db.ref(database, `${ROOT}/${p}`);
   const fail = err => { auth.error = `讀取失敗：${err.message}`; emitAuth(); };
+  // 登入成功才連線：大會台、簽到處要管理員帳號；裁判紀錄區要密碼正確（沒設密碼時填好姓名）。沒登入的頁面不佔同時連線名額
+  let allow = false, away = false;
+  const sync = () => { if (allow && !away) db.goOnline(database); else db.goOffline(database); };
+  db.goOffline(database);
   // 裁判紀錄區、簽到處：分頁切到背景超過 1 分鐘就先斷線，回到畫面再自動連上（不佔連線名額、不耗下載量）
   if (ROLE === 'ref' || ROLE === 'checkin') {
     let t = null;
     document.addEventListener('visibilitychange', () => {
       clearTimeout(t);
-      if (document.hidden) t = setTimeout(() => db.goOffline(database), 60000); else db.goOnline(database);
+      if (document.hidden) t = setTimeout(() => { away = true; sync(); }, 60000); else { away = false; sync(); }
     });
   }
+  // 目前連線名單
+  const TAB = Math.random().toString(36).slice(2, 8);
+  let myUid = null, connected = false;
+  const presPut = () => {
+    if (!connected || !allow || !myUid) return;
+    const r = db.ref(database, `${ROOT}/online/${myUid}_${TAB}`);
+    db.onDisconnect(r).remove().then(() => db.set(r, { r: ROLE, n: String(pres.n || '').slice(0, 60), t: String(pres.t ?? '').slice(0, 10), ts: db.serverTimestamp() })).catch(() => {});
+  };
+  presImpl = presPut;
+  db.onValue(db.ref(database, '.info/connected'), x => { connected = !!x.val(); presPut(); });
+  // 裁判頁連線前就要知道有沒有設密碼：用一次性讀取
+  if (ROLE === 'ref') fetch(`${FIREBASE.databaseURL}/${ROOT}/pub/refgen.json`).then(r => (r.ok ? r.json() : null)).then(v => { auth.refgenChecked = true; if (!allow) receive('refgen', v); else emitAuth(); }).catch(() => { auth.refgenChecked = true; emitAuth(); });
   db.onValue(at('pub/meta'), s => receive('meta', s.val()), fail);
   db.onValue(at('pub/events'), s => receive('events', s.val()), fail);
   db.onValue(at('pub/m'), s => receive('m', s.val()), fail);
@@ -241,18 +265,23 @@ async function sdkRemote() {
   if (au && ROLE === 'ref') {
     const a = au.getAuth(app);
     let ready, uid = null; const waitUid = new Promise(r => { ready = r; });
-    au.onAuthStateChanged(a, user => { if (user) { uid = user.uid; ready(uid); } else au.signInAnonymously(a).catch(err => { auth.error = `無法取得裁判身分：${err.message}`; emitAuth(); ready(null); }); });
+    au.onAuthStateChanged(a, user => { if (user) { uid = user.uid; myUid = uid; ready(uid); presPut(); } else au.signInAnonymously(a).catch(err => { auth.error = `無法取得裁判身分：${err.message}`; emitAuth(); ready(null); }); });
+    refConnectImpl = on => { if (allow === !!on) return; allow = !!on; sync(); presPut(); };
     // 輸入密碼：同一個身分每 3 秒只能試一次（資料庫規則擋）。密碼對錯都會存下，再用只有正確密碼才能寫的版本標記確認
     refUnlockImpl = async code => {
       const u = uid || await waitUid; if (!u) throw new Error('無法取得裁判身分');
       code = String(code);
-      let same = false;
-      try { same = (await db.get(at(`refauth/${u}`))).val() === code; } catch (e) { /* 讀不到就重新送出 */ }
-      if (!same) {
-        try { await db.update(db.ref(database, ROOT), { [`refauth/${u}`]: code, [`reftry/${u}`]: db.serverTimestamp() }); }
-        catch (e) { await db.set(at(`refauth/${u}`), code); } // 規則還沒更新時的舊做法
-      }
-      await db.set(at('pub/v'), db.serverTimestamp());
+      db.goOnline(database); // 驗證密碼時暫時連線，失敗就斷開
+      try {
+        let same = false;
+        try { same = (await db.get(at(`refauth/${u}`))).val() === code; } catch (e) { /* 讀不到就重新送出 */ }
+        if (!same) {
+          try { await db.update(db.ref(database, ROOT), { [`refauth/${u}`]: code, [`reftry/${u}`]: db.serverTimestamp() }); }
+          catch (e) { await db.set(at(`refauth/${u}`), code); } // 規則還沒更新時的舊做法
+        }
+        await db.set(at('pub/v'), db.serverTimestamp());
+        allow = true;
+      } finally { sync(); presPut(); }
     };
   } else if (au) {
     const a = au.getAuth(app);
@@ -263,14 +292,19 @@ async function sdkRemote() {
       auth.isAdmin = !!user && ADMINS.includes(user.email);
       auth.nick = !user ? '' : user.email === 'nctugtt@gmail.com' ? '女桌' : user.email === 'nctuttc@gmail.com' ? '交大盃' : '';
       if (user && !auth.isAdmin) {
+        db.goOnline(database); // 查有期限的管理員時暫時連線
         try { const v = (await db.get(db.ref(database, `admins/${adminKey(user.email)}`))).val(); auth.isAdmin = !!v && v.until > Date.now(); auth.nick = (v && v.name) || ''; } catch (e) { auth.isAdmin = false; }
       }
+      allow = auth.isAdmin; myUid = user ? user.uid : null; sync();
+      pres.n = auth.nick || (user ? user.email : '');
       offs.forEach(f => f()); offs = [];
       if (auth.isAdmin) offs = [db.onValue(at('desk/calls'), s => receive('calls', s.val()), fail), db.onValue(at('desk/staff'), s => receive('staff', s.val()), fail), db.onValue(at('desk/staffOrg'), s => receive('staffOrg', s.val()), fail), db.onValue(at('desk/refOpt'), s => receive('refOpt', s.val()), fail), db.onValue(at('desk/lu'), s => receive('dlu', s.val()), fail), db.onValue(at('desk/receipt'), s => receive('receipt', s.val()), fail), db.onValue(at('olu'), s => receive('olu', s.val()), fail), db.onValue(at('checkin'), s => receive('checkin', s.val() || {}), fail), db.onValue(at('teamacl'), s => receive('teamacl', s.val()), fail), db.onValue(at('nudge'), s => receive('nudge', s.val()), fail), db.onValue(at('desk/refcode'), s => receive('refcode', s.val()), fail), db.onValue(at('desk/notices'), s => receive('notices', s.val()), fail),
         db.onValue(at('pub/calls'), s => receive('pcalls', s.val() ?? ''), fail)];
       // 停車證只有大會台與簽到處（管理員）讀得到
       if (auth.isAdmin && (ROLE === 'desk' || ROLE === 'checkin')) offs.push(db.onValue(at('parking'), s => receive('parking', s.val()), fail));
       if (auth.isAdmin && ROLE === 'desk') offs.push(db.onValue(at('feedback'), s => receive('feedback', s.val()), fail));
+      if (auth.isAdmin && ROLE === 'desk') offs.push(db.onValue(at('online'), x => { const v = x.val() || {}; onlineFns.forEach(f => f(v)); }, () => {}));
+      presPut();
       emitAuth();
     });
     auth.signIn = () => au.signInWithPopup(a, new au.GoogleAuthProvider()).catch(err => { auth.error = `登入失敗：${err.message}`; emitAuth(); });

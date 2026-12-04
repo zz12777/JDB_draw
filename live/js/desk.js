@@ -1,6 +1,6 @@
 // 大會台
 import { derive, isTeam, matchTitle, POINTS, callText, recallText, absences, fmtTime, parseTables, sideText, gameInvalid, EVENT_ORDER, EVENT_FULL, emptyState, podium, ANN_ORDER, ANN_NAME, dayLabel, callQueue, queueRuns } from './model.js';
-import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, LOCAL, saveHistory, loadHistory, writePaths, readPath, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
+import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, onOnline, LOCAL, saveHistory, loadHistory, writePaths, readPath, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
 import { histKey, entryFromState, mergeHistory, HISTORY } from './history.js';
 import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree } from './ui.js';
 import { parseTimetable, slotOf } from './timetable.js';
@@ -1366,11 +1366,24 @@ function histClick(d) {
 }
 
 // ---------------- 資料設定 ----------------
+// ---------------- 目前連線 ----------------
+// 每個連上資料庫的大會台、簽到處、裁判紀錄區分頁都會報到，關掉、斷線或切到背景超過 1 分鐘就自動消失
+let conns = {}, onlineOpen = false;
+const ROLE_NAME = { desk: '大會台', checkin: '簽到處', ref: '裁判紀錄區' };
+onOnline(v => { conns = v; if (tab === 'setup') bgRender(); });
+function connPanel() {
+  const list = Object.values(conns).filter(x => x && x.r);
+  const by = Object.keys(ROLE_NAME).map(r => [r, list.filter(x => x.r === r)]);
+  const sum = by.filter(([, l]) => l.length).map(([r, l]) => `${ROLE_NAME[r]} ${l.length}`).join('、');
+  const head = `<div class="row phead" data-onlineopen role="button" tabindex="0" aria-expanded="${onlineOpen}"><h2 style="margin:0">目前連線（${list.length}）</h2><span class="small muted">${esc(sum)}</span><span class="spacer"></span>${icon(onlineOpen ? 'chevup' : 'chevdown')}</div>`;
+  if (!onlineOpen) return `<div class="panel">${head}</div>`;
+  return `<div class="panel">${head}<div class="orgcols" style="margin-top:10px">${by.map(([r, l]) => `<div><h3>${ROLE_NAME[r]} ${l.length}</h3><table class="list"><tbody>${l.sort((a, b) => String(a.t).localeCompare(String(b.t), undefined, { numeric: true }) || String(a.n).localeCompare(String(b.n), 'zh-Hant')).map(x => `<tr><td>${esc(x.n || '未填姓名')}</td><td class="small muted" style="text-align:right">${x.t ? `第 ${esc(x.t)} 桌　` : ''}${fmtTime(x.ts)}</td></tr>`).join('') || '<tr><td class="muted small">無</td></tr>'}</tbody></table></div>`).join('')}</div></div>`;
+}
 function viewSetup(s) {
   const fileOf = ev => (s.events.find(x => x.name === ev) || {}).file || '';
   const atOf = ev => (s.events.find(x => x.name === ev) || {}).at;
   const impAt = (at, file) => `${at ? `${impTime(at)} 匯入` : ''}${file ? `<div class="muted">${esc(file)}</div>` : ''}`;
-  return `<div class="panel"><h2>賽事</h2><div class="row">
+  return `${connPanel()}<div class="panel"><h2>賽事</h2><div class="row">
       <label>名稱 <input type="text" data-set="title" value="${esc(s.title)}" style="width:120px"></label>
       <label>屆數 <input type="text" data-set="edition" value="${esc(s.edition)}" style="width:120px"></label>
       <label>球桌數 <input type="number" min="2" max="60" data-set="tables" value="${s.tables}" style="width:80px"></label>
@@ -1673,6 +1686,7 @@ async function importRoster(file) {
 // 擬信催交：照常打開信件程式，稍後記下擬信時間（先讓連結動作完成再重畫）
 document.addEventListener('click', ev => {
   if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
+  if (ev.target.closest('[data-onlineopen]')) { onlineOpen = !onlineOpen; render(); return; }
   const fd = ev.target.closest('[data-fbdel]');
   if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;

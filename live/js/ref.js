@@ -1,6 +1,6 @@
 // 裁判頁：輸入姓名、選球桌、記錄每局比分、回報未到
 import { derive, sideText, EVENT_FULL, POINTS, gameInvalid, gameWinner, fmtTime } from './model.js';
-import { getState, subscribe, updateMatch, onAuth, refUnlock, writePaths, LOCAL } from './store.js';
+import { getState, subscribe, updateMatch, onAuth, refUnlock, writePaths, LOCAL, auth, refConnect, setPresence } from './store.js';
 import { esc, $, $$, icon, toast, tableMap, header, lineName, whenFree } from './ui.js';
 import { trackGameEdits, glogAdd } from './glog.js';
 
@@ -14,7 +14,7 @@ let D = null;
 // 裁判密碼：輸入一次就記在這台手機，大會台更換密碼後才要重新輸入
 const PASS_KEY = 'jdb-ref-pass';
 const loadPass = () => { try { return JSON.parse(localStorage.getItem(PASS_KEY) || 'null'); } catch (e) { return null; } };
-let pass = loadPass(), synced = false;
+let pass = loadPass(), synced = false, presKey = '';
 const needPass = s => !!s.refgen && !(pass && pass.gen === s.refgen);
 const inLine = /\bLine\//i.test(navigator.userAgent);
 // 學校和選手姓名分兩行（雙打名字比較長）
@@ -25,6 +25,10 @@ function render() {
   D = derive(s);
   $('#top').innerHTML = header(s, '裁判紀錄區', []);
   // 換了手機或清除資料時，用記下的密碼重新取得記分權限
+  // 沒設密碼時，填好姓名才連線；有密碼時由輸入密碼（或記住的密碼）連線
+  if (!LOCAL && auth.refgenChecked && !s.refgen && name) refConnect(true);
+  // 目前連線名單：姓名與所在球桌
+  if (`${name}|${table}` !== presKey) { presKey = `${name}|${table}`; setPresence({ n: name, t: table ?? '' }); }
   if (!LOCAL && s.refgen && pass && pass.gen === s.refgen && !synced) { synced = true; refUnlock(pass.code).catch(() => { pass = null; try { localStorage.removeItem(PASS_KEY); } catch (e) { /* 略過 */ } render(); }); }
   const tip = inLine ? `<div class="alertbox" style="margin-bottom:10px">目前是 LINE 內建瀏覽器，請按右下角「⋯」→「以瀏覽器開啟」。</div>` : '';
   $('#main').innerHTML = tip + (needPass(s) || !name ? viewName(s) : table == null ? viewTables(s) : viewMatch());
@@ -36,7 +40,7 @@ function viewName(s) {
   const np = needPass(s);
   return `<div class="panel"><h2>${np ? '裁判密碼與姓名' : '裁判姓名'}</h2>
     ${np ? `<input id="rp" type="text" inputmode="numeric" autocomplete="off" placeholder="裁判密碼" style="width:100%;font-size:18px;padding:8px;margin-bottom:8px">` : ''}
-    <div class="row"><input id="rn" type="text" placeholder="請輸入全名" value="${esc(name)}" style="flex:1;font-size:18px;padding:8px"><button class="btn" data-setname>開始</button></div></div>`;
+    <div class="row"><input id="rn" type="text" placeholder="請輸入全名" value="${esc(($('#rn') && $('#rn').value) || name)}" style="flex:1;font-size:18px;padding:8px"><button class="btn" data-setname>開始</button></div></div>`;
 }
 function viewTables(s) {
   return `<div class="panel"><div class="row"><h2 style="margin:0">請選擇球桌</h2><span class="spacer"></span><span class="small muted">裁判：${esc(name)}</span><button class="btn ghost sm" data-rename>更改</button></div>
