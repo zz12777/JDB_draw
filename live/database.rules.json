@@ -242,6 +242,28 @@
             ".validate": false
           }
         }
+      },
+      "online": {
+        ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+        "$k": {
+          ".write": "auth != null && $k.beginsWith(auth.uid + '_')",
+          ".validate": "newData.hasChildren(['r', 'ts']) && (newData.child('r').val() == 'desk' || newData.child('r').val() == 'checkin' || newData.child('r').val() == 'ref') && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 60000",
+          "r": {
+            ".validate": "true"
+          },
+          "ts": {
+            ".validate": "true"
+          },
+          "n": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "$other": {
+            ".validate": "false"
+          }
+        }
       }
     },
     "history": {
