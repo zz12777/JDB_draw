@@ -21,7 +21,8 @@ function cellState(D, x, s) {
   const ms = cellMatches(D, x);
   if (!ms.length) return '';
   if (ms.every(m => m.status === 'done')) return 'done';
-  return ms.some(m => m.status === 'playing' || m.status === 'reported' || m.status === 'done') ? 'live' : '';
+  // 棄權不算開打：只有真的打過的場次才讓這格變成進行中
+  return ms.some(m => !m.rec.wo && (m.status === 'playing' || m.status === 'reported' || m.status === 'done')) ? 'live' : '';
 }
 
 /**
@@ -118,7 +119,7 @@ export function timetableHtml(s, opt = {}) {
         if (!D) return `<td rowspan="${span}" class="${x.draw ? 'dr' : ''}">${nums(x)}</td>`;
         const st = x === next ? 'next' : cellState(D, x, s), ms = cellMatches(D, x);
         const i = order.indexOf(x);
-        const prog = ms.length ? `<span class="ttp">${ms.filter(m => m.status === 'done').length}/${ms.length}</span>` : '';
+        const prog = ms.length ? `<span class="ttp">(${ms.filter(m => m.status === 'done').length}/${ms.length})</span>` : '';
         return `<td rowspan="${span}" class="${x.draw ? 'dr' : ''} tts-${st || 'none'}"><button class="ttcell" data-goev="${esc(x.ev)}">${i >= 0 ? `<span class="tto" title="同時段第 ${i + 1} 個叫">${i + 1}</span>` : ''}${nums(x)}${prog}</button></td>`;
       }).join('')}</tr>`;
     }).join('');

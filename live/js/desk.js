@@ -5,7 +5,7 @@ import { histKey, entryFromState, mergeHistory, HISTORY } from './history.js';
 import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree } from './ui.js';
 import { parseTimetable, slotOf } from './timetable.js';
 import { demoState } from './demo.js';
-import { timetableHtml, callOrder } from './ttview.js';
+import { timetableHtml, callOrder, cellMatches } from './ttview.js';
 import { buildNotices, noticesHtml, KIND_NAME } from './notices.js';
 import { checkinSections, missingLineup } from './units.js';
 import { readWorkbookValues, readFormFile } from '../../js/reader.js';
@@ -60,6 +60,7 @@ function render() {
   if (was === lastTab) document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
   lastTab = was;
   fitSide();
+  noticePop();
 }
 /** 右側欄跟著整頁捲動：比畫面高時，捲到底部才停住，不用在側欄裡另外捲 */
 function fitSide() { const e = document.querySelector('.side'); if (e) e.style.top = `${Math.min(8, innerHeight - e.offsetHeight - 8)}px`; }
@@ -213,7 +214,7 @@ function queuePanel(s) {
 }
 /** 裁判分頁：接下來 N 場會叫到哪些場次（這些場次的選手列在暫不可擔任） */
 function queueNote(s) {
-  const N = refBuf(s), q = callQueue(D);
+  const N = bufNow(s), q = callQueue(D);
   if (!q.length) return '';
   const runs = queueRuns(q.slice(0, N));
   return `<div class="alertbox info" style="margin-bottom:12px">${N} 場內會叫到的【${runs.map(r => esc(runText(r))).join('、')}】暫不可擔任</div>`;
@@ -826,6 +827,23 @@ function noticeBanner(s) {
   return dueNotices(s).map(x => `<div class="alertbox notice-due"><div class="row"><span class="tag-k ${x.kind}">${KIND_NAME[x.kind]}</span><b>${x.t}</b><span style="flex:1">${esc(x.text)}</span>
     <button class="btn sm" data-ndone="${esc(x.id)}">${icon('check')}已處理</button></div>${lineupMissing(s, x)}</div>`).join('');
 }
+// 場控提醒時間到：每台開著大會台的裝置都跳出視窗，各自按確認一次（記在這台裝置）
+const NT_KEY = 'jdb-ntack';
+const ntAcked = () => { try { return JSON.parse(localStorage.getItem(NT_KEY) || '{}'); } catch (e) { return {}; } };
+function noticePop() {
+  let host = document.getElementById('ntpop');
+  if (!host) { host = document.createElement('div'); host.id = 'ntpop'; document.body.append(host); }
+  const s = getState(), ack = ntAcked();
+  const list = auth.isAdmin ? dueNotices(s).filter(x => !ack[x.id]) : [];
+  const ids = list.map(x => x.id).join('\n');
+  if (host.dataset.ids === ids) return;
+  host.dataset.ids = ids;
+  host.innerHTML = list.length ? `<div class="modal-bg"><div class="modal" style="width:min(480px,100%)"><h2 style="margin:0 0 10px">${icon('bell')} 場控提醒</h2>
+    ${list.map(x => `<div class="alertbox notice-due" style="margin-bottom:8px"><div class="row"><span class="tag-k ${x.kind}">${KIND_NAME[x.kind]}</span><b>${x.t}</b><span style="flex:1">${esc(x.text)}</span></div>${lineupMissing(s, x)}</div>`).join('')}
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-ntack>${icon('check')}確認</button></div></div></div>` : '';
+  const b = host.querySelector('[data-ntack]');
+  if (b) b.onclick = () => { const a = ntAcked(); list.forEach(x => { a[x.id] = Date.now(); }); try { localStorage.setItem(NT_KEY, JSON.stringify(a)); } catch (e) { /* 無法記住時下次還會跳出 */ } host.dataset.ids = ''; host.innerHTML = ''; };
+}
 let nday = null;
 function viewNotice(s) {
   const list = noticeList(s), done = (s.notices || {}).done || {};
@@ -1045,19 +1063,35 @@ function busyPeople(s) {
   const dayOf = m => { const sl = slotOf(s.sched, m); return sl ? Number(sl.d) : today; };
   const undone = m => !m.rec.start && m.status !== 'done' && m.status !== 'reported' && dayOf(m) === today;
   // 所有項目依叫場順序，今天接下來前 N 場（對手已確定）的選手算馬上要打；當天還沒開打時也一樣
-  const N = refBuf(s);
+  // 今天還沒開打：個人賽前 2N 場的選手、團體賽當天第一個時段的隊伍都算馬上要打
+  const N = bufNow(s);
+  const first = dayStarted(s) ? null : firstSlotTeams(s, today);
   const next3 = new Set(callOrder(s, D).flatMap(r => r.list).filter(m => m.known && undone(m)).slice(0, N).map(m => m.id));
   const put = (map, n, m) => { const k = nm(n); if (!map.has(k)) map.set(k, m); };
   D.byId.forEach(m => {
     if (m.status === 'playing') { people(m).forEach(n => put(now, n, m)); return; }
     if (!undone(m)) return;
     // 對手還沒確定、或還沒輪到的場次：還有比賽，人手不足時可支援
-    const urgent = next3.has(m.id) || (m.team && m.status === 'ready');
+    const urgent = next3.has(m.id) || (m.team && (m.status === 'ready' || (first && first.has(m.id))));
     people(m).forEach(n => put(urgent ? soon : later, n, m));
   });
   const onDuty = new Map();
   D.tables.forEach((x, t) => { if (x.m.status === 'playing') { const n = (x.m.rec.refs || {})[t]; if (n) onDuty.set(nm(n), { t, m: x.m }); } });
   return { now, soon, later, onDuty };
+}
+/** 今天是否已有場次開打（棄權不算） */
+function dayStarted(s) {
+  const today = todayIdx(s);
+  return [...D.byId.values()].some(m => !m.rec.wo && (m.rec.start || m.status === 'playing' || m.status === 'reported' || (m.status === 'done' && hasRec(m))) && (() => { const sl = slotOf(s.sched, m); return sl ? Number(sl.d) === today : true; })());
+}
+/** 個人賽「N 場內會叫到」的 N：今天還沒開打時加倍 */
+const bufNow = s => refBuf(s) * (dayStarted(s) ? 1 : 2);
+/** 今天第一個時段開始的團體賽場次 */
+function firstSlotTeams(s, today) {
+  const slots = ((s.sched && s.sched.slots) || []).filter(x => Number(x.d) === today && !x.draw);
+  if (!slots.length) return new Set();
+  const t0 = slots.map(x => x.s).sort()[0];
+  return new Set(slots.filter(x => x.s === t0 && /團/.test(x.ev)).flatMap(x => cellMatches(D, x)).map(m => m.id));
 }
 /** 今天是第幾天：比賽日期當天；賽前算第一天，兩天之間或賽後算最近一個已到的比賽日 */
 function todayIdx(s) {
@@ -1195,7 +1229,7 @@ function viewRefs(s) {
       ${names.length ? `<table class="list" style="max-width:480px"><thead><tr><th>姓名</th><th>次數</th></tr></thead><tbody>${names.map(n => `<tr><td>${orgTag(s, n)}${esc(n)}</td><td>${cnt.get(n) || 0}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">尚無紀錄。</p>'}</div>`);
   }
   const k = nm;
-  const why = n => (onDuty.has(k(n)) ? `正在第 ${onDuty.get(k(n)).t} 桌擔任裁判` : now.has(k(n)) ? `正在比賽（${shortEv(now.get(k(n)))}）` : soon.has(k(n)) ? `${soon.get(k(n)).team ? '下一場要比賽' : `${refBuf(s)} 場內會叫到`}（${shortEv(soon.get(k(n)))}）` : '');
+  const why = n => (onDuty.has(k(n)) ? `正在第 ${onDuty.get(k(n)).t} 桌擔任裁判` : now.has(k(n)) ? `正在比賽（${shortEv(now.get(k(n)))}）` : soon.has(k(n)) ? `${soon.get(k(n)).team ? '下一場要比賽' : `${bufNow(s)} 場內會叫到`}（${shortEv(soon.get(k(n)))}）` : '');
   const byCnt = (a, b) => (cnt.get(a) || 0) - (cnt.get(b) || 0);
   const pool = staff.filter(n => !notRef(s, n));
   // 體資：有缺才請他們支援，放在「人手不足時可支援」
@@ -1956,6 +1990,7 @@ subscribe((s, local) => {
 });
 onAuth(a => { if (a.error && (a.isAdmin || !a.cloud)) toast(a.error); bgRender(); });
 setInterval(() => { const a = document.activeElement; if (!modal && !(a && /INPUT|SELECT/.test(a.tagName))) bgRender(); }, 30000);
+setInterval(noticePop, 15000);
 render();
 // 可收合區塊的標題列也能用鍵盤展開
 document.addEventListener('keydown', ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('phead')) { ev.preventDefault(); ev.target.click(); } });
