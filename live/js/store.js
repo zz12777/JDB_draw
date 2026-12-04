@@ -241,7 +241,18 @@ async function sdkRemote() {
     const a = au.getAuth(app);
     let ready, uid = null; const waitUid = new Promise(r => { ready = r; });
     au.onAuthStateChanged(a, user => { if (user) { uid = user.uid; ready(uid); } else au.signInAnonymously(a).catch(err => { auth.error = `無法取得裁判身分：${err.message}`; emitAuth(); ready(null); }); });
-    refUnlockImpl = async code => { const u = uid || await waitUid; if (!u) throw new Error('無法取得裁判身分'); await db.set(at(`refauth/${u}`), String(code)); };
+    // 輸入密碼：同一個身分每 3 秒只能試一次（資料庫規則擋）。密碼對錯都會存下，再用只有正確密碼才能寫的版本標記確認
+    refUnlockImpl = async code => {
+      const u = uid || await waitUid; if (!u) throw new Error('無法取得裁判身分');
+      code = String(code);
+      let same = false;
+      try { same = (await db.get(at(`refauth/${u}`))).val() === code; } catch (e) { /* 讀不到就重新送出 */ }
+      if (!same) {
+        try { await db.update(db.ref(database, ROOT), { [`refauth/${u}`]: code, [`reftry/${u}`]: db.serverTimestamp() }); }
+        catch (e) { await db.set(at(`refauth/${u}`), code); } // 規則還沒更新時的舊做法
+      }
+      await db.set(at('pub/v'), db.serverTimestamp());
+    };
   } else if (au) {
     const a = au.getAuth(app);
     let offs = [];

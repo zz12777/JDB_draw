@@ -228,7 +228,7 @@ document.addEventListener('click', ev => {
     if (!pin) { done(); return; }
     const code = pin.value.trim(); t.disabled = true;
     refUnlock(code).then(() => { pass = { code, gen: getState().refgen }; synced = true; try { localStorage.setItem(PASS_KEY, JSON.stringify(pass)); } catch (e) { /* 略過 */ } done(); })
-      .catch(() => { t.disabled = false; toast('裁判密碼錯誤，請向大會確認'); });
+      .catch(() => { t.disabled = false; toast('裁判密碼錯誤，請稍候再試'); });
   }
   else if ('rename' in d) { name = ''; render(); }
   else if (d.table) { table = Number(d.table); point = null; curMid = null; signing = null; saveLast(); const x = D.tables.get(table); if (x && x.m.team && x.point != null) point = x.point;

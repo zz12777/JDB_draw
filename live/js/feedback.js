@@ -1,4 +1,5 @@
-// 問題與建議回報：參賽者送出的回饋存進資料庫 t13/feedback（只能新增，只有管理員讀得到）
+// 問題與建議回報：參賽者送出的回饋存進資料庫 t13/feedback（只能新增，只有管理員讀得到）。
+// 送出前先匿名登入，資料庫規則限制同一個身分 1 分鐘只能送一則。
 import { FIREBASE, ROOT } from './config.js';
 import { LOCAL } from './store.js';
 import { esc, $ } from './ui.js';
@@ -7,6 +8,19 @@ const ICON = '<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="
 const LAST = 'jdb-fb-last';
 const MAX = 100;
 let done = false;
+
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let authP = null;
+/** 匿名登入（只在送出時載入，平常不影響頁面） */
+function anon() {
+  authP = authP || (async () => {
+    const [{ initializeApp }, au] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`)]);
+    const a = au.getAuth(initializeApp(FIREBASE, 'fb'));
+    if (a.authStateReady) await a.authStateReady();
+    return a.currentUser || (await au.signInAnonymously(a)).user;
+  })().catch(err => { authP = null; throw err; });
+  return authP.then(async u => ({ uid: u.uid, token: await u.getIdToken() }));
+}
 
 export const fbButton = () => `<button class="tbtn" data-fb title="問題與建議回報">${ICON}<span>問題與建議回報</span></button>`;
 
@@ -25,12 +39,20 @@ async function send(btn) {
   const t = ($('#fbt').value || '').trim();
   if (!t || t.length > MAX) return;
   let last = 0; try { last = Number(localStorage.getItem(LAST)) || 0; } catch { /* 無痕模式 */ }
-  if (Date.now() - last < 30000) { done = true; draw(); return; }
+  if (Date.now() - last < 60000) { done = true; draw(); return; }
   btn.disabled = true;
   try {
     if (!LOCAL) {
-      const r = await fetch(`${FIREBASE.databaseURL}/${ROOT}/feedback.json`, { method: 'POST', body: JSON.stringify({ t, p: location.pathname + location.hash, ts: { '.sv': 'timestamp' } }) });
-      if (!r.ok) throw new Error(r.status);
+      const body = { t, p: location.pathname + location.hash, ts: { '.sv': 'timestamp' } };
+      let ok = false;
+      try {
+        const { uid, token } = await anon();
+        const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        const r = await fetch(`${FIREBASE.databaseURL}/${ROOT}.json?auth=${token}`, { method: 'PATCH', body: JSON.stringify({ [`feedback/${id}`]: { ...body, u: uid }, [`fbts/${uid}`]: { '.sv': 'timestamp' } }) });
+        ok = r.ok;
+      } catch { /* 改用舊做法 */ }
+      // 資料庫規則還沒更新時的舊做法
+      if (!ok) { const r = await fetch(`${FIREBASE.databaseURL}/${ROOT}/feedback.json`, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); }
     }
     try { localStorage.setItem(LAST, String(Date.now())); } catch { /* 無痕模式 */ }
     done = true; draw();

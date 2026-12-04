@@ -173,7 +173,13 @@
         "$uid": {
           ".read": "auth != null && auth.uid == $uid",
           ".write": "auth != null && auth.uid == $uid",
-          ".validate": "newData.isString() && newData.val() == root.child('t13').child('desk').child('refcode').val()"
+          ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().parent().child('reftry').child($uid).val() == now"
+        }
+      },
+      "reftry": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 3000)"
         }
       },
       "feedback": {
@@ -183,8 +189,8 @@
           "ts"
         ],
         "$id": {
-          ".write": "!data.exists() && newData.exists()",
-          ".validate": "newData.hasChildren(['t', 'ts']) && newData.child('t').isString() && newData.child('t').val().length > 0 && newData.child('t').val().length <= 100 && newData.child('ts').isNumber() && newData.child('ts').val() <= now",
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['t', 'ts']) && newData.child('t').isString() && newData.child('t').val().length > 0 && newData.child('t').val().length <= 100 && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('u').val() == auth.uid && newData.parent().parent().child('fbts').child(auth.uid).val() == now",
           "t": {
             ".validate": true
           },
@@ -194,9 +200,18 @@
           "p": {
             ".validate": "newData.isString() && newData.val().length <= 200"
           },
+          "u": {
+            ".validate": "true"
+          },
           "$other": {
             ".validate": false
           }
+        }
+      },
+      "fbts": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid",
+          ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
         }
       },
       "sign": {
