@@ -603,7 +603,7 @@ function lineupWarn(l) {
 /** 「中原大學 鮑起萱/蔡羽婷」排成校名一行、姓名一行（雙打保留斜線） */
 const twoLine = t => { const x = String(t || '').trim(), i = x.indexOf(' '); return i > 0 ? `${esc(x.slice(0, i))}<br>${esc(x.slice(i + 1))}` : esc(x); };
 const BY_COLORS = ['#dcfce7', '#fef3c7', '#dbeafe', '#fce7f3', '#ede9fe', '#ffedd5'];
-let showBy = false;
+let showBy = false, glogOpen = false;
 /** 成績視窗上方：這場的裁判、棄權是誰登記的、最後更新時間 */
 function refLine(m, byBtn) {
   // 有交接紀錄就照時間列出（第 5 桌 10:02 王小明 → 10:30 李大華），沒有就列裁判姓名
@@ -648,7 +648,7 @@ function scoreModal(m) {
   return `<div class="modal"><div class="row"><h2>${EVENT_FULL[m.ev]} ${esc(m.no)}　成績</h2>${chip(m)}${m.status === 'playing' && m.tables.length ? `<span class="small muted">第 ${m.tables.join('、')} 桌</span>` : ''}<span class="spacer"></span><button class="btn ghost sm" data-close aria-label="關閉" title="關閉">${icon('close')}</button></div>
     <div class="duel scduel"><div class="n r gname" id="sc-na">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n gname" id="sc-nb">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
-    ${refLine(m, byBtn)}${glogHtml(m)}${byLegend}
+    ${refLine(m, byBtn)}${glogHtml(m, glogOpen)}${byLegend}
     <div class="pts">${body}</div>${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
@@ -680,7 +680,7 @@ function refreshScore() {
   if (btn) btn.disabled = !m.winner;
 }
 
-function openModal(kind, mid) { modal = { kind, mid }; draft = {}; drawModal(); }
+function openModal(kind, mid) { modal = { kind, mid }; draft = {}; glogOpen = false; drawModal(); }
 function drawModal() {
   const host = $('#modal');
   if (!modal) { host.innerHTML = ''; host.hidden = true; return; }
@@ -1712,6 +1712,7 @@ document.addEventListener('click', async ev => {
   if (d.nudge) { const i = d.nudge.lastIndexOf('|'); modal = { kind: 'nudge', mid: d.nudge.slice(0, i), side: d.nudge.slice(i + 1) }; drawModal(); return; }
   if ('scwipe' in d) { if (!confirm('清除這場的比分、桌次與裁判紀錄？')) return; const id = modal.mid; updateMatch(id, r => { Object.keys(r).forEach(k => delete r[k]); }); modal = null; drawModal(); toast('已清除這場紀錄'); return; }
   if ('showby' in d) { showBy = !showBy; drawModal(); return; }
+  if ('glogopen' in d) { glogOpen = !glogOpen; drawModal(); return; }
   if ('nudgeDel' in d) {
     const m = D.byId.get(modal.mid), S = modal.side === 'a' ? m.A : m.B, tk = teamKey(m.ev, S.name), mid = modal.mid; modal = null; drawModal();
     writePaths({ [`nudge/${tk}/${mid}`]: null }).then(() => toast(`已收回給 ${S.name} 的通知`)).catch(err => toast(`收回失敗：${err.message || err}`));
