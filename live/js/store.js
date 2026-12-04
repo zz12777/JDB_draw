@@ -220,7 +220,8 @@ export const adminKey = email => String(email || '').toLowerCase().replace(/\./g
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 async function sdkRemote() {
   const [{ initializeApp }, db, au] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-database.js`), (ROLE === 'desk' || ROLE === 'checkin' || ROLE === 'ref') ? import(`${SDK}firebase-auth.js`) : Promise.resolve(null)]);
-  const app = initializeApp(FIREBASE);
+  // 裁判紀錄區用自己的登入身分（匿名）：同一台電腦登入過大會台時，不會沿用管理員帳號而跳過密碼檢查
+  const app = ROLE === 'ref' ? initializeApp(FIREBASE, 'ref') : initializeApp(FIREBASE);
   const database = db.getDatabase(app);
   const at = p => db.ref(database, `${ROOT}/${p}`);
   const fail = err => { auth.error = `讀取失敗：${err.message}`; emitAuth(); };

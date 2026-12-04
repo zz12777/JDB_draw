@@ -1499,6 +1499,11 @@ function aclPanel(s) {
     ${list.map(t => `<tr><td class="nowrap">${esc(t.ev)}</td><td>${esc(t.team)}</td><td><input type="email" data-aclown="${esc(t.key)}" value="${esc(own(t.key).join(', '))}" placeholder="未設定" style="width:100%;min-width:200px"></td><td><input type="text" data-acled="${esc(t.key)}" value="${esc(edList(t.key).join(', '))}" placeholder="以逗號分隔" style="width:100%;min-width:220px"></td></tr>`).join('')}
     </tbody></table></div>`;
 }
+/** 這次寫入會被拿掉權限的信箱 */
+function aclRemoved(key, up) {
+  const pre = `teamacl/${key}/`;
+  return Object.entries(up).filter(([k, v]) => k.startsWith(pre) && v === null).map(([k]) => k.slice(pre.length).replace(/,/g, '.'));
+}
 /** 設定某隊的共同編輯（整份取代） */
 function setEditors(s, key, text) {
   const up = {}, cur = (s.teamacl || {})[key] || {};
@@ -1934,8 +1939,19 @@ document.addEventListener('change', async ev => {
   else if (d.imp) { if (t.files[0]) await importBracket(d.imp, t.files[0]); }
   else if ('impall' in d) { if (t.files.length) await importAll([...t.files]); }
   else if ('aclimp' in d) { if (t.files.length) { try { await importAcl([...t.files]); } catch (err) { toast(`匯入失敗：${err.message || err}`); } t.value = ''; } }
-  else if (d.acled !== undefined) { const up = setEditors(getState(), d.acled, t.value); if (Object.keys(up).length) writePaths(up).then(() => toast('已更新共同編輯')).catch(err => toast(`更新失敗：${err.message || err}`)); }
-  else if (d.aclown !== undefined) { const up = setOwner(getState(), d.aclown, t.value); writePaths(up).then(() => toast('已更新聯絡人信箱')).catch(err => toast(`更新失敗：${err.message || err}`)); }
+  else if (d.acled !== undefined) {
+    const up = setEditors(getState(), d.acled, t.value);
+    // 共同編輯多半是隊伍自己加的：要移除時先確認
+    const gone = aclRemoved(d.acled, up);
+    if (gone.length && !confirm(`移除共同編輯 ${gone.join('、')}？移除後就不能再填這隊的點單。`)) { render(); return; }
+    if (Object.keys(up).length) writePaths(up).then(() => toast('已更新共同編輯')).catch(err => toast(`更新失敗：${err.message || err}`));
+  }
+  else if (d.aclown !== undefined) {
+    const up = setOwner(getState(), d.aclown, t.value);
+    const gone = aclRemoved(d.aclown, up);
+    if (gone.length && !confirm(`移除聯絡人 ${gone.join('、')}？移除後就不能再填這隊的點單。`)) { render(); return; }
+    writePaths(up).then(() => toast('已更新聯絡人信箱')).catch(err => toast(`更新失敗：${err.message || err}`));
+  }
   else if ('refbuf' in d) update(st => { st.refOpt = { ...(st.refOpt || {}), buf: Math.max(1, Number(t.value) || 0) || null }; });
   else if ('xs' in d) update(st => { st.refOpt = { ...(st.refOpt || {}), xs: t.value }; });
   else if (d.link) update(st => { st.refOpt = { ...(st.refOpt || {}), links: { ...((st.refOpt || {}).links || {}), [d.link]: t.value.trim() } }; });
@@ -1980,10 +1996,84 @@ document.addEventListener('keydown', ev => {
 });
 
 const bgRender = whenFree(() => render());
+// ---------------- 異常變動偵測 ----------------
+// 大會台一直開著，會看到每一次資料變動。只提醒、不擋：
+// 1. 裁判換人但沒經過接手同意（大會已派人、或原裁判／大會台同意接手請求）
+// 2. 已有完整比分的局被改掉，3 分鐘內卻沒有對應的比分修改紀錄
+// 可能是有人繞過畫面直接寫資料庫，也可能是手機在輸入中途斷線，請到該桌確認。
+const WATCH_ACK = 'jdb-watch-ack';
+let watchPrev = null, watchAlerts = [];
+const watchPend = [];
+const objOf = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return {}; } } return v && typeof v === 'object' ? v : {}; };
+const gameStr = g => (Array.isArray(g) ? `${g[0] ?? ''}:${g[1] ?? ''}` : '');
+function watchSnap(m) {
+  const games = {};
+  let hasG = false;
+  if (m.team) (m.rec.pts || []).forEach((pt, i) => { if (pt && Array.isArray(pt.g)) { hasG = true; pt.g.forEach((g, gi) => { games[`${i}|${gi}`] = gameStr(g); }); } });
+  else if (Array.isArray(m.rec.g)) { hasG = true; m.rec.g.forEach((g, gi) => { games[`|${gi}`] = gameStr(g); }); }
+  return { refs: objOf(m.rec.refs), swap: objOf(m.rec.swap), tkreq: objOf(m.rec.tkreq), games, hasG };
+}
+function watchAcked() { try { return JSON.parse(localStorage.getItem(WATCH_ACK) || '{}'); } catch (e) { return {}; } }
+function watchAdd(key, text) {
+  if (watchAcked()[key] || watchAlerts.some(x => x.key === key)) return;
+  watchAlerts.push({ key, text, ts: Date.now() });
+  watchPop();
+}
+const GNAME = '一二三四五';
+const where = (m, k) => { const [p, gi] = k.split('|'); return `${m.ev} ${m.no}　${m.team && p !== '' ? `第${GNAME[p]}點 ` : ''}第${GNAME[gi]}局`; };
+function watchCheck() {
+  if (!auth.isAdmin) return;
+  const cur = new Map();
+  D.byId.forEach(m => cur.set(m.id, watchSnap(m)));
+  if (watchPrev) cur.forEach((c, id) => {
+    const p = watchPrev.get(id), m = D.byId.get(id);
+    if (!p) return;
+    Object.entries(c.refs).forEach(([t, n]) => {
+      const o = p.refs[t];
+      if (!o || !n || nm(o) === nm(n)) return;
+      const sw = p.swap[t], tk = p.tkreq[t];
+      if ((sw && sw.sent) || (tk && nm(tk.by) === nm(n))) return;
+      watchAdd(`r|${id}|${t}|${n}|${o}`, `第 ${t} 桌　${m.ev} ${m.no}　裁判由 ${o} 換成 ${n}，沒有經過接手同意`);
+    });
+    if (!c.hasG) return; // 整場紀錄被大會台清除
+    Object.entries(p.games).forEach(([k, v]) => {
+      const nv = c.games[k];
+      if (!/^\d+:\d+$/.test(v) || nv === undefined || nv === v) return;
+      if (!watchPend.some(x => x.id === id && x.k === k)) watchPend.push({ id, k, from: v, ts: Date.now() });
+    });
+  });
+  watchPrev = cur;
+  watchPendCheck();
+}
+function watchPendCheck() {
+  for (let i = watchPend.length - 1; i >= 0; i--) {
+    const x = watchPend[i], m = D.byId.get(x.id);
+    if (!m) { watchPend.splice(i, 1); continue; }
+    const [p, gi] = x.k.split('|');
+    const gl = Array.isArray(m.rec.glog) ? m.rec.glog : [];
+    if (gl.some(e => String(e.gi) === gi && String(e.p ?? '') === p && e.f === x.from)) { watchPend.splice(i, 1); continue; }
+    if (Date.now() - x.ts < 180000) continue;
+    const now = (watchPrev && watchPrev.get(x.id) || { games: {} }).games[x.k];
+    watchPend.splice(i, 1);
+    if (now === x.from) continue; // 改回原本的比分
+    watchAdd(`g|${x.id}|${x.k}|${x.from}|${now}`, `${where(m, x.k)}　${x.from} 被改成 ${now && now !== ':' ? now : '空白'}，沒有比分修改紀錄`);
+  }
+}
+function watchPop() {
+  let host = document.getElementById('wpop');
+  if (!host) { host = document.createElement('div'); host.id = 'wpop'; document.body.append(host); }
+  if (!watchAlerts.length) { host.innerHTML = ''; return; }
+  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(520px,100%)"><h2 style="margin:0 0 6px;color:var(--red)">${icon('bell')} 異常變動</h2>
+    <p class="small muted" style="margin:0 0 8px">可能有人繞過畫面修改，或手機輸入中途斷線。請到該桌確認，必要時更換裁判密碼。</p>
+    ${watchAlerts.map(x => `<div class="alertbox" style="margin-bottom:6px"><span class="small muted">${fmtTime(x.ts)}</span>　${esc(x.text)}</div>`).join('')}
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-watchok>${icon('check')}確認</button></div></div></div>`;
+  host.querySelector('[data-watchok]').onclick = () => { const a = watchAcked(); watchAlerts.forEach(x => { a[x.key] = Date.now(); }); try { localStorage.setItem(WATCH_ACK, JSON.stringify(a)); } catch (e) { /* 無法記住也沒關係 */ } watchAlerts = []; watchPop(); };
+}
 subscribe((s, local) => {
   const active = document.activeElement;
   const typing = active && active.tagName === 'INPUT' && active.type === 'text' && !active.closest('#modal');
   D = derive(withOnline(s));
+  watchCheck();
   if (!typing) bgRender();
   if (modal) {
     const inModal = active && active.closest && active.closest('#modal');
@@ -1993,6 +2083,7 @@ subscribe((s, local) => {
 onAuth(a => { if (a.error && (a.isAdmin || !a.cloud)) toast(a.error); bgRender(); });
 setInterval(() => { const a = document.activeElement; if (!modal && !(a && /INPUT|SELECT/.test(a.tagName))) bgRender(); }, 30000);
 setInterval(noticePop, 15000);
+setInterval(() => { if (D) watchPendCheck(); }, 30000);
 // 大會台在成績視窗改掉已有完整比分的局：同樣記入比分修改紀錄
 trackGameEdits({
   key: t => t.dataset.g.split('|').slice(0, 2).join('|'),
