@@ -96,16 +96,15 @@ function viewCtrl(s) {
         <span><span class="dot on"></span>前一輪已完賽</span>
         ${e.team ? '<span><span class="ltag ok">已送出</span>線上點單</span><span><span class="ltag got">已收</span>紙本已輸入</span><span><span class="ltag paper">紙</span>使用紙本，勾選＝已發點單</span>' : ''}
       </div>` : ''}
-      <div class="rounds">${e.rounds.map(r => {
-        // 整輪都完賽：收起來，只留標題，需要時再展開
-        const allDone = r.matches.length && r.matches.every(m => m.status === 'done');
-        const k = `${e.name}|${r.key}`, open = !allDone || roundOpen.has(k);
-        // 收起時縮到最窄：只留輪次與場數，點了展開
-        if (!open) return `<div class="round folded"><button class="rfold" data-round="${esc(k)}" title="展開已完賽"><b>${esc(r.label)}</b><span>${r.matches.length}/${r.matches.length}</span>${icon('chevdown')}</button></div>`;
-        return `<div class="round"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
-          ${allDone ? `<button class="btn ghost sm" data-round="${esc(k)}" style="margin-bottom:8px">${open ? '收起已完賽' : '已完賽，展開'}</button>` : ''}
-          ${open ? r.matches.map(card).join('') : ''}</div>`;
-      }).join('')}</div>
+      <div class="rounds">${(() => {
+        // 整輪都完賽的輪次合成一顆「已完賽」按鈕，留空間給還沒打完的輪次
+        const isDone = r => r.matches.length && r.matches.every(m => m.status === 'done');
+        const dk = `${e.name}|done`, dopen = roundOpen.has(dk), anyDone = e.rounds.some(isDone);
+        const col = (r, first) => `<div class="round"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
+          ${first ? `<button class="btn ghost sm" data-round="${esc(dk)}" style="margin-bottom:8px">收起已完賽</button>` : ''}${r.matches.map(card).join('')}</div>`;
+        const done = e.rounds.filter(isDone), rest = e.rounds.filter(r => !isDone(r));
+        return (anyDone ? (dopen ? done.map((r, i) => col(r, i === 0)).join('') : `<div class="round folded"><button class="rfold" data-round="${esc(dk)}">已完賽</button></div>`) : '') + rest.map(r => col(r, false)).join('');
+      })()}</div>
     </div></div>
     <div class="side">
       ${queuePanel(s)}
