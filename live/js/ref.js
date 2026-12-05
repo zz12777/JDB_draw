@@ -199,7 +199,9 @@ function sigImage() {
 /** 記下完賽並離開球桌 */
 function finishMatch(x) {
   updateMatch(x.m.id, r => { r.fin = Date.now(); delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
-  signing = null; table = null; point = null; curMid = null; saveLast(); render(); toast('比賽結束，紀錄已儲存'); window.scrollTo(0, 0);
+  // 個人賽：一場換一位裁判，回到選球桌畫面；團體賽可能連續擔任，留在這桌等下一場
+  if (!x.m.team) table = null;
+  signing = null; point = null; curMid = null; saveLast(); render(); toast('比賽結束，紀錄已儲存'); window.scrollTo(0, 0);
 }
 
 /** 只更新數字與提示，不重畫輸入框 */
