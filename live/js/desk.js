@@ -15,6 +15,7 @@ import { readRosterDocx } from './roster.js';
 import { bracketSvg } from './tree.js';
 import { normalizeTeamName, unitFromTeam, looseKey } from '../../js/schools.js';
 import { trackGameEdits, glogAdd, glogHtml } from './glog.js';
+import { initPad, sigImage } from './sigpad.js';
 
 let tab = 'ctrl';
 let curEv = null;
@@ -692,6 +693,20 @@ function drawModal() {
       ${old ? `<div class="alertbox small" style="margin-bottom:8px">${fmtTime(old.ts)} 已通知：${esc(old.text)}</div>` : ''}
       <textarea id="nudge-t" rows="3" style="width:100%">${esc(old ? old.text : nudgeDefault(st, m))}</textarea>
       <div class="row" style="margin-top:10px">${old ? `<button class="btn ghost sm" data-nudge-del>${icon('close')}收回通知</button>` : ''}<span class="spacer"></span><button class="btn" data-nudge-ok>${icon('bell')}${old ? '重新送出' : '送出通知'}</button></div></div></div>`;
+    return;
+  }
+  if (modal.kind === 'dsign') {
+    const m = D.byId.get(modal.mid);
+    if (!m) { modal = null; drawModal(); return; }
+    const w = m.rec.wo || m.result.winner, an = sideText(m.A, m.team), bn = sideText(m.B, m.team), wn = w === 'a' ? an : bn;
+    host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(560px,100%)"><div class="row"><h2 style="margin:0">勝方簽名</h2><span class="spacer"></span><button class="btn ghost sm" data-signcancel>${icon('close')}</button></div>
+      <div class="small muted">${EVENT_FULL[m.ev]} ${esc(m.no)}</div>
+      <p style="margin:8px 0 2px">大會判 ${esc(w === 'a' ? bn : an)} 棄權</p>
+      <p style="margin:6px 0;font-size:17px">讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
+      <canvas id="dsig" class="sigpad"></canvas>
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-dsigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-dsigskip>勝方不在場</button></div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn yellow" data-dsigok>${icon('check')}確認送出</button></div></div></div>`;
+    initPad($('#dsig'));
     return;
   }
   if (modal.kind === 'rnote') {
@@ -1420,13 +1435,15 @@ function viewSetup(s) {
 const sigCache = new Map();
 const sigKey = id => id.replace(/[.#$\[\]\/]/g, '_');
 function sigHtml(m, v) {
+  // 大會判棄權的場次，勝方可以在大會台簽名
+  if (!v && m.rec.wo) return `<button class="btn yellow sm" data-desksign>${icon('check')}勝方簽名</button>`;
   if (!v) return '<span class="small muted">沒有簽名紀錄</span>';
   const now = `${m.score[0]}:${m.score[1]}`, diff = v.sc && v.sc !== now;
   return `<div class="row" style="align-items:flex-end;gap:12px">${v.img ? `<img src="${esc(v.img)}" alt="勝方簽名" class="sigimg">` : '<span class="muted">勝方不在場，未簽名</span>'}
     ${diff ? `<div class="small"><b style="color:var(--red)">簽名時比數 ${esc(v.sc)}，之後改為 ${now}</b></div>` : ''}</div>`;
 }
 function signBox(m) {
-  if (!m.rec.fin) return '';
+  if (!m.rec.fin && !m.rec.wo) return '';
   const k = sigKey(m.id);
   if (!sigCache.has(k)) {
     sigCache.set(k, undefined);
@@ -1732,6 +1749,26 @@ document.addEventListener('click', async ev => {
   if ('scwipe' in d) { if (!confirm('清除這場的比分、桌次與裁判紀錄？')) return; const id = modal.mid; updateMatch(id, r => { Object.keys(r).forEach(k => delete r[k]); }); modal = null; drawModal(); toast('已清除這場紀錄'); return; }
   if ('showby' in d) { showBy = !showBy; drawModal(); return; }
   if ('glogopen' in d) { glogOpen = !glogOpen; drawModal(); return; }
+  if ('desksign' in d && modal && modal.kind === 'score') { modal = { kind: 'dsign', mid: modal.mid }; drawModal(); return; }
+  if ('signcancel' in d && modal) { modal = { kind: 'score', mid: modal.mid }; draft = {}; drawModal(); return; }
+  if ('dsigclear' in d) { const c = $('#dsig'); if (c && c._reset) c._reset(); return; }
+  if (('dsigok' in d || 'dsigskip' in d) && modal && modal.kind === 'dsign') {
+    const m = D.byId.get(modal.mid); if (!m) return;
+    const skip = 'dsigskip' in d, c = $('#dsig');
+    if (!skip && !(c && c.dataset.ink)) { toast('請勝方簽名'); return; }
+    if (skip && !confirm('勝方不在場，不簽名直接送出？')) return;
+    const w = m.rec.wo || m.result.winner, k = sigKey(m.id);
+    const rec = { sc: `${m.score[0]}:${m.score[1]}`, by: sideText(w === 'a' ? m.A : m.B, m.team) || '', ref: deskName(), ts: Date.now() };
+    if (skip) rec.skip = 1; else rec.img = sigImage(c);
+    const mid = m.id, wasFin = !!m.rec.fin;
+    t.disabled = true;
+    writePaths({ [`sign/${k}`]: rec }).then(() => {
+      sigCache.set(k, rec);
+      if (!wasFin) updateMatch(mid, r => { r.fin = Date.now(); r.end = Date.now(); r.tables = []; delete r.absent; (r.pts || []).forEach(p => { if (p) delete p.absent; }); });
+      modal = { kind: 'score', mid }; draft = {}; drawModal(); toast(wasFin ? '已存勝方簽名' : '已存勝方簽名，本場結束');
+    }).catch(err => { t.disabled = false; toast(`簽名沒有存到：${err.message || err}`); });
+    return;
+  }
   if ('nudgeDel' in d) {
     const m = D.byId.get(modal.mid), S = modal.side === 'a' ? m.A : m.B, tk = teamKey(m.ev, S.name), mid = modal.mid; modal = null; drawModal();
     writePaths({ [`nudge/${tk}/${mid}`]: null }).then(() => toast(`已收回給 ${S.name} 的通知`)).catch(err => toast(`收回失敗：${err.message || err}`));
@@ -2089,7 +2126,7 @@ subscribe((s, local) => {
   D = derive(withOnline(s));
   watchCheck();
   if (!typing) bgRender();
-  if (modal) {
+  if (modal && modal.kind !== 'dsign') { // 簽名中不重畫，避免清掉簽到一半的筆畫
     const inModal = active && active.closest && active.closest('#modal');
     if (local || inModal) refreshScore(); else drawModal();
   }
