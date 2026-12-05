@@ -290,13 +290,16 @@ export function tieRulesHtml() {
 function tieLine(ts, tot, why) {
   if (ts.length === 2) return why.find(l => l.startsWith('兩隊對戰')) || why[why.length - 1] || '';
   const val = (w, l) => (l === 0 ? (w ? Infinity : 0) : w / l), show = (w, l) => (l === 0 ? (w ? '全勝' : '0') : (w / l).toFixed(2));
+  const same = [];
   for (const [k, label] of [['p', '點數'], ['g', '局數'], ['s', '分數']]) {
     const vs = ts.map(t => val(...tot[t][k]));
     if (new Set(vs.map(v => v.toFixed ? v.toFixed(6) : v)).size > 1) {
       const order = ts.slice().sort((a, b) => val(...tot[b][k]) - val(...tot[a][k]));
       const tail = why.filter(l => l.startsWith('兩隊對戰') || l.includes('抽籤'));
-      return `比${label}勝率：${order.map(t => `${t} ${show(...tot[t][k])}`).join(' > ')}${tail.length ? `；${tail.join('；')}` : ''}`;
+      // 前面的勝率相同時先說明，再寫用哪一個分出高低
+      return `${same.length ? `${same.join('、')}勝率相同，` : ''}比${label}勝率：${order.map(t => `${t} ${show(...tot[t][k])}`).join(' > ')}${tail.length ? `；${tail.join('；')}` : ''}`;
     }
+    same.push(label);
   }
   return '點數、局數、分數勝率都相同，由裁判長抽籤';
 }
@@ -305,9 +308,9 @@ export function tieExplainHtml(e, g) {
   const rows = g.table.rows, done = g.matches.filter(m => m.confirmed);
   const r2 = (w, l) => (l === 0 ? (w ? '全勝' : '0') : (w / l).toFixed(2));
   const byW = [...new Set(rows.map(r => r.w))].sort((a, b) => b - a);
-  const tag = t => (g.rank.c === t ? '冠軍' : g.rank.r === t ? '亞軍' : '');
-  let html = `<h3 style="margin:10px 0 4px">1. 勝場數</h3><table class="list small"><thead><tr><th>隊伍</th><th>勝</th><th>敗</th></tr></thead><tbody>${rows.slice().sort((a, b) => b.w - a.w).map(r => `<tr><td>${esc(r.team)}</td><td>${r.w}</td><td>${r.l}</td></tr>`).join('')}</tbody></table>`;
-  let n = 2;
+  let html = `<h3 style="margin:10px 0 4px">一、勝場數</h3><table class="list small"><thead><tr><th>隊伍</th><th>勝</th><th>敗</th></tr></thead><tbody>${rows.slice().sort((a, b) => b.w - a.w).map(r => `<tr><td>${esc(r.team)}</td><td>${r.w}</td><td>${r.l}</td></tr>`).join('')}</tbody></table>`;
+  const CN = '一二三四五六七八九十';
+  let n = 1;
   byW.forEach(w => {
     const ts = rows.filter(r => r.w === w).map(r => r.team);
     if (ts.length < 2) return;
@@ -315,11 +318,12 @@ export function tieExplainHtml(e, g) {
     const tot = Object.fromEntries(ts.map(t => [t, { p: [0, 0], g: [0, 0], s: [0, 0] }]));
     among.forEach(m => { const st = matchStats(m); ['p', 'g', 's'].forEach(k => { tot[m.A.name][k][0] += st[k][0]; tot[m.A.name][k][1] += st[k][1]; tot[m.B.name][k][0] += st[k][1]; tot[m.B.name][k][1] += st[k][0]; }); });
     const why = [...new Set(rows.filter(r => ts.includes(r.team)).flatMap(r => r.why || []))];
-    html += `<h3 style="margin:14px 0 4px">${n++}. ${w} 勝的 ${ts.length} 隊，只看彼此之間的比賽</h3>
-      <ul class="small" style="margin:4px 0;padding-left:20px">${among.map(m => { const aw = m.winner === 'a'; return `<li>${esc(aw ? m.A.name : m.B.name)} ${m.score[aw ? 0 : 1]}:${m.score[aw ? 1 : 0]} 勝 ${esc(aw ? m.B.name : m.A.name)}</li>`; }).join('')}</ul>
+    html += `<h3 style="margin:14px 0 4px">${CN[n++]}、${w} 勝的 ${ts.length} 隊，只看彼此之間的比賽</h3>
+      <ul class="small" style="margin:4px 0;padding-left:20px">${among.map(m => { const aw = m.winner === 'a'; return `<li>${esc(aw ? m.A.name : m.B.name)}　${m.score[aw ? 0 : 1]}:${m.score[aw ? 1 : 0]}　${esc(aw ? m.B.name : m.A.name)}</li>`; }).join('')}</ul>
       <table class="list small"><thead><tr><th>隊伍</th><th>點數</th><th>點數勝率</th><th>局數</th><th>分數</th></tr></thead><tbody>${ts.map(t => `<tr><td>${esc(t)}</td><td>${tot[t].p[0]}:${tot[t].p[1]}</td><td>${r2(...tot[t].p)}</td><td>${tot[t].g[0]}:${tot[t].g[1]}</td><td>${tot[t].s[0]}:${tot[t].s[1]}</td></tr>`).join('')}</tbody></table>
       <div class="tiebox" style="margin-top:6px">${esc(tieLine(ts, tot, why))}</div>`;
   });
-  html += `<h3 style="margin:14px 0 4px">${n}. 名次</h3><ol class="small" style="margin:4px 0;padding-left:20px">${rows.map(r => `<li>${esc(r.team)}${tag(r.team) ? `　<b>${tag(r.team)}</b>` : ''}${r.lot ? '　由裁判長抽籤' : ''}</li>`).join('')}</ol>`;
+  const lot = rows.some(r => r.lot && (g.rank.c === r.team || g.rank.r === r.team));
+  html += `<h3 style="margin:14px 0 4px">${CN[n]}、名次</h3>${g.rank.c ? `<div>冠軍　<b>${esc(g.rank.c)}</b></div>` : ''}${g.rank.r ? `<div>亞軍　<b>${esc(g.rank.r)}</b></div>` : ''}${!g.rank.c && !g.rank.r ? '<div class="muted">大會尚未確認冠亞</div>' : ''}${lot ? '<div class="small muted">由裁判長抽籤決定</div>' : ''}`;
   return html;
 }
