@@ -47,7 +47,8 @@ function render() {
   const newest = hands.length ? hands[0].ts : 0;
   // 每台電腦只跳一次（記在這台電腦），重新整理不會再跳；紅框提醒要按確認才會消失
   if (handSeen == null) { try { handSeen = Number(localStorage.getItem('jdb-hand-seen') || 0); } catch (e) { handSeen = 0; } }
-  if (newest > handSeen) { handSeen = newest; try { localStorage.setItem('jdb-hand-seen', String(newest)); } catch (e) { /* 略過 */ } const x = hands[0]; if (Date.now() - x.ts < 30 * 60000) toast(`第 ${x.t} 桌裁判 ${fmtTime(x.ts)} 由 ${x.from} 換成 ${x.to}，請到「裁判」分頁確認`, 8000); }
+  if (newest > handSeen) { handSeen = newest; try { localStorage.setItem('jdb-hand-seen', String(newest)); } catch (e) { /* 略過 */ } }
+  refPop(hands);
   const swN = swapList().filter(x => !x.sw.sent).length + hands.length + tkList().length;
   const due = dueNotices(s).length, rep = [...D.byId.values()].filter(m => m.status === 'reported').length;
   const fbNew = fbNewest(s) > fbSeen;
@@ -1276,7 +1277,7 @@ function viewRefs(s) {
     const isXs = xs && t >= xs.from && t <= xs.to;
     return `<div class="rcell ${on ? (n ? 'on' : 'none') : 'idle'} ${sw ? 'swap' : ''} ${isXs ? 'xs' : ''}"><b>${t}${isXs ? '<span class="xst">香山</span>' : ''}</b>${on ? (n ? `<span>${staff.includes(n) ? orgTag(s, n) : ''}</span><span class="rn">${esc(n)}</span>` : '<span class="rn">未登記</span>') : '<span class="rn muted">空桌</span>'}${sw ? `<small>請求替換</small>` : ''}</div>`;
   }).join('')}</div></div>`;
-  return wrap(`${tkPanel()}${handPanel(s)}${swapPanel()}${strip}
+  return wrap(`${tkPanel()}${handPanel(s)}${swapPanel()}${watchPanel()}${strip}
     <div class="panel"><h2>可擔任裁判（${free.length}）</h2>
       ${staff.length ? (free.length ? cols(free) : '<p class="small muted">目前沒有空閒的裁判。</p>') : '<p class="muted small">請先按「裁判資料設定」輸入自己人裁判名單，香山裁判也在那裡新增。</p>'}</div>
     ${spare.length ? `<div class="panel"><h2>人手不足時可支援（${spare.length}）</h2><p class="small muted">還沒要打的人和體資。滑鼠移到姓名上（平板點一下姓名）可以看到他的下一場。</p>${cols(spare, true)}</div>` : ''}
@@ -1711,6 +1712,7 @@ async function importRoster(file) {
 document.addEventListener('click', ev => {
   if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
   if (ev.target.closest('[data-onlineopen]')) { onlineOpen = !onlineOpen; render(); return; }
+  if (ev.target.closest('[data-watchopen]')) { watchOpen = !watchOpen; render(); return; }
   const fd = ev.target.closest('[data-fbdel]');
   if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;
@@ -2075,11 +2077,44 @@ function watchSnap(m) {
 function watchAcked() { try { return JSON.parse(localStorage.getItem(WATCH_ACK) || '{}'); } catch (e) { return {}; } }
 function watchAdd(key, text) {
   if (watchAcked()[key] || watchAlerts.some(x => x.key === key)) return;
-  watchAlerts.push({ key, text, ts: Date.now() });
-  watchPop();
+  // 只記下來，不跳視窗：到「裁判」分頁的「異常變動」查看；裁判換人的另外跳提醒
+  watchAlerts.unshift({ key, text, ts: Date.now() });
+  if (key.startsWith('r|')) refPop(null, key);
 }
 const GNAME = '一二三四五';
 const where = (m, k) => { const [p, gi] = k.split('|'); return `${m.ev} ${m.no}　${m.team && p !== '' ? `第${GNAME[p]}點 ` : ''}第${GNAME[gi]}局`; };
+let watchOpen = false;
+function watchPanel() {
+  if (!watchAlerts.length) return '';
+  const head = `<div class="row phead" data-watchopen role="button" tabindex="0" aria-expanded="${watchOpen}"><h2 style="margin:0">異常變動（${watchAlerts.length}）</h2><span class="spacer"></span>${icon(watchOpen ? 'chevup' : 'chevdown')}</div>`;
+  return `<div class="panel">${head}${watchOpen ? `<div style="margin-top:8px">${watchAlerts.map(x => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><span class="muted">${fmtTime(x.ts)}</span>　${esc(x.text)}</div>`).join('')}</div>` : ''}</div>`;
+}
+// 裁判相關的新事項（請求支援、接手請求、裁判更換、繞過流程換人）：每台大會台跳一次提醒，按叉叉關閉
+const RP_KEY = 'jdb-refpop-seen';
+const rpSeen = (() => { try { return new Set(JSON.parse(localStorage.getItem(RP_KEY) || '[]')); } catch (e) { return new Set(); } })();
+const rpExtra = new Set();
+function refPop(hands, extra) {
+  if (extra) rpExtra.add(extra);
+  if (!D || !auth.isAdmin) return;
+  const keys = [];
+  swapList().forEach(x => { if (!x.sw.sent) keys.push(`s|${x.m.id}|${x.t}|${x.sw.ts}`); });
+  tkList().forEach(x => keys.push(`k|${x.m.id}|${x.t}|${x.q.ts}`));
+  (hands || handovers(getState())).forEach(x => keys.push(`h|${x.key}`));
+  rpExtra.forEach(k => keys.push(k));
+  const fresh = keys.filter(k => !rpSeen.has(k));
+  let host = document.getElementById('rpop');
+  if (!host) { host = document.createElement('div'); host.id = 'rpop'; document.body.append(host); }
+  if (!fresh.length) return;
+  if (host.innerHTML) { host.dataset.keys = [...new Set([...(host.dataset.keys || '').split('\n').filter(Boolean), ...fresh])].join('\n'); return; }
+  host.dataset.keys = fresh.join('\n');
+  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,100%)"><div class="row"><h2 style="margin:0">${icon('bell')} 裁判</h2><span class="spacer"></span><button class="btn ghost sm" data-rpclose aria-label="關閉">${icon('close')}</button></div>
+    <p style="margin:12px 0 4px;font-size:17px">請去「裁判」分頁確認</p></div></div>`;
+  host.querySelector('[data-rpclose]').onclick = () => {
+    (host.dataset.keys || '').split('\n').filter(Boolean).forEach(k => rpSeen.add(k));
+    try { localStorage.setItem(RP_KEY, JSON.stringify([...rpSeen].slice(-300))); } catch (e) { /* 無法記住時下次還會跳 */ }
+    host.innerHTML = ''; host.dataset.keys = '';
+  };
+}
 function watchCheck() {
   if (!auth.isAdmin) return;
   const cur = new Map();
@@ -2123,16 +2158,6 @@ function watchPendCheck() {
     if (now === x.from) continue; // 改回原本的比分
     watchAdd(`g|${x.id}|${x.k}|${x.from}|${now}`, `${where(m, x.k)}　${x.from} 被改成 ${now && now !== ':' ? now : '空白'}，沒有比分修改紀錄`);
   }
-}
-function watchPop() {
-  let host = document.getElementById('wpop');
-  if (!host) { host = document.createElement('div'); host.id = 'wpop'; document.body.append(host); }
-  if (!watchAlerts.length) { host.innerHTML = ''; return; }
-  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(520px,100%)"><h2 style="margin:0 0 6px;color:var(--red)">${icon('bell')} 異常變動</h2>
-    <p class="small muted" style="margin:0 0 8px">可能有人繞過畫面修改，或手機輸入中途斷線。請到該桌確認，必要時更換裁判密碼。</p>
-    ${watchAlerts.map(x => `<div class="alertbox" style="margin-bottom:6px"><span class="small muted">${fmtTime(x.ts)}</span>　${esc(x.text)}</div>`).join('')}
-    <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" data-watchok>${icon('check')}確認</button></div></div></div>`;
-  host.querySelector('[data-watchok]').onclick = () => { const a = watchAcked(); watchAlerts.forEach(x => { a[x.key] = Date.now(); }); try { localStorage.setItem(WATCH_ACK, JSON.stringify(a)); } catch (e) { /* 無法記住也沒關係 */ } watchAlerts = []; watchPop(); };
 }
 subscribe((s, local) => {
   const active = document.activeElement;
