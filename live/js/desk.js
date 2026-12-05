@@ -60,15 +60,17 @@ function render() {
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]);
   const was = tab;
   $('#main').innerHTML = (tab === 'notice' ? noticeBanner(s) : '') + drawReminders(s) + (tab === 'ctrl' ? viewCtrl(s) : tab === 'notice' ? viewNotice(s) : tab === 'rec' ? viewRec(s) : tab === 'time' ? viewTimeDesk(s) : tab === 'tables' ? viewTables(s) : tab === 'draw' ? viewDraw(s) : tab === 'refs' ? viewRefs(s) : tab === 'ann' ? viewAnn(s) : viewSetup(s));
-  if (was === lastTab) document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
-  lastTab = was;
+  // 換項目時輪次欄從頭開始；同一個項目資料更新時留在原本看的輪次
+  if (was === lastTab && curEv === lastEvR) document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
+  lastTab = was; lastEvR = curEv;
   fitSide();
   noticePop();
 }
 /** 右側欄跟著整頁捲動：比畫面高時，捲到底部才停住，不用在側欄裡另外捲 */
 function fitSide() { const e = document.querySelector('.side'); if (e) e.style.top = `${Math.min(8, innerHeight - e.offsetHeight - 8)}px`; }
 addEventListener('resize', fitSide);
-const SCROLLERS = '.side, .refstrip, .treebox, .ttw, .recwrap';
+let lastEvR = null;
+const SCROLLERS = '.side, .refstrip, .treebox, .ttw, .recwrap, .rounds';
 let lastTab = null;
 
 function viewLogin() {
