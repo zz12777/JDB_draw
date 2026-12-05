@@ -84,6 +84,10 @@
                 "gb": {
                   ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 400"
+                },
+                "sv": {
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".validate": "newData.isString() && newData.val().length < 100"
                 }
               }
             },
@@ -94,6 +98,10 @@
             "gb": {
               ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 400"
+            },
+            "sv": {
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".validate": "newData.isString() && newData.val().length < 100"
             }
           }
         },
