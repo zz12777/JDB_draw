@@ -396,14 +396,16 @@ const LAST_KEY = 'jdb-ref-last';
 function handTo(r, t) {
   const q = (r.tkreq || {})[t]; if (!q) return;
   r.refs = r.refs || {}; r.refs[t] = q.by;
-  r.reflog = (r.reflog || []).concat({ t, n: q.by, ts: Date.now() }).slice(-40);
+  r.reflog = (r.reflog || []).concat({ t, n: q.by, ts: Date.now(), ok: 1 }).slice(-40); // 原裁判同意：大會台不用再確認
   delete r.tkreq[t]; if (!Object.keys(r.tkreq).length) delete r.tkreq;
   if (r.swap && r.swap[t]) { delete r.swap[t]; if (!Object.keys(r.swap).length) delete r.swap; }
 }
 function claim(r) {
   if ((r.refs || {})[table] === name) return;
   r.refs = r.refs || {}; r.refs[table] = name;
-  r.reflog = (r.reflog || []).concat({ t: table, n: name, ts: Date.now() }).slice(-40);
+  // 大會已派人（請求支援已派出）時接手：大會台不用再確認
+  const sent = !!(r.swap && r.swap[table] && r.swap[table].sent);
+  r.reflog = (r.reflog || []).concat({ t: table, n: name, ts: Date.now(), ...(sent ? { ok: 1 } : {}) }).slice(-40);
   if (r.swap && r.swap[table] && r.swap[table].by !== name) { delete r.swap[table]; if (!Object.keys(r.swap).length) delete r.swap; }
   if (r.tkreq && r.tkreq[table]) { delete r.tkreq[table]; if (!Object.keys(r.tkreq).length) delete r.tkreq; }
 }

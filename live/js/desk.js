@@ -151,7 +151,8 @@ function handovers(s) {
     const last = new Map();
     log.slice().sort((a, b) => a.ts - b.ts).forEach(x => {
       const p = last.get(x.t);
-      if (p && nm(p.n) !== nm(x.n)) { const key = `${m.id}|${x.t}|${x.ts}`.replace(/[.#$/\[\]]/g, '_'); if (!ack[key]) out.push({ key, m, t: x.t, from: p.n, to: x.n, ts: x.ts }); }
+      // 已經同意過的接手（原裁判或大會台同意、大會派去的裁判）不用再確認
+      if (p && nm(p.n) !== nm(x.n) && !x.ok) { const key = `${m.id}|${x.t}|${x.ts}`.replace(/[.#$/\[\]]/g, '_'); if (!ack[key]) out.push({ key, m, t: x.t, from: p.n, to: x.n, ts: x.ts }); }
       last.set(x.t, x);
     });
   });
@@ -1844,7 +1845,7 @@ document.addEventListener('click', async ev => {
       const q = (r.tkreq || {})[t]; if (!q) return;
       if (d.tkno) { r.tkreq[t] = { ...q, no: Date.now(), noBy: deskName() }; return; }
       r.refs = r.refs || {}; r.refs[t] = q.by;
-      r.reflog = (r.reflog || []).concat({ t: Number(t), n: q.by, ts: Date.now() }).slice(-40);
+      r.reflog = (r.reflog || []).concat({ t: Number(t), n: q.by, ts: Date.now(), ok: 1 }).slice(-40);
       delete r.tkreq[t]; if (!Object.keys(r.tkreq).length) delete r.tkreq;
       if (r.swap && r.swap[t]) { delete r.swap[t]; if (!Object.keys(r.swap).length) delete r.swap; }
     });
