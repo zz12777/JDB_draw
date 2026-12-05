@@ -423,10 +423,14 @@ function onlinePanel(s) {
   const sent = (s.notices || {}).mail || {};
   const head = `<div class="row phead" data-olopen role="button" tabindex="0" aria-expanded="${olOpen}"><h2 style="margin:0">線上點單未填（${l.length}）</h2><span class="spacer"></span>${icon(olOpen ? 'chevup' : 'chevdown')}</div>`;
   if (!olOpen) return `<div class="panel">${head}</div>`;
-  return `<div class="panel">${head}<div style="margin-top:8px"></div>
-    ${(mailAll ? l : l.slice(0, 5)).map(x => { const id = `${x.m.id}|${x.k}`; return `<div class="alertbox"><div class="small ameta">${esc(x.m.ev)} ${esc(x.m.no)}${x.slot ? `　表定 ${esc(x.slot.s)}` : ''}${sent[id] ? `　${fmtTime(sent[id])} 已擬信` : ''}</div>
+  // 一鍵頁面通知：同項目所有未送出的隊伍
+  const evs = [...new Set(l.map(x => x.m.ev))];
+  const bulk = `<div class="row" style="margin:8px 0;flex-wrap:wrap;gap:6px">${evs.map(ev => `<button class="btn ghost sm" data-nudgeall="${esc(ev)}">${icon('bell')}頁面通知 ${esc(ev)}（${l.filter(x => x.m.ev === ev).length}）</button>`).join('')}</div>`;
+  return `<div class="panel">${head}${bulk}
+    ${(mailAll ? l : l.slice(0, 5)).map(x => { const id = `${x.m.id}|${x.k}`, nd = nudgeOf(s, x.m, x.k); return `<div class="alertbox"><div class="small ameta">${esc(x.m.ev)} ${esc(x.m.no)}${x.slot ? `　表定 ${esc(x.slot.s)}` : ''}</div>
       <div><b>${esc(x.team)}</b> 尚未填寫線上點單</div>
-      <div class="row" style="margin-top:4px"><span class="small muted" style="flex:1">${x.mails.length} 個信箱${nudgeOf(s, x.m, x.k) ? `　${fmtTime(nudgeOf(s, x.m, x.k).ts)} 已頁面通知` : ''}</span><a class="btn ghost sm" href="${esc(lineupMail(s, x))}" target="_blank" rel="noopener" data-mailed="${esc(id)}">${icon('mail')}信件催繳</a><button class="btn ghost sm" data-nudge="${esc(id)}">${icon('bell')}頁面通知</button></div></div>`; }).join('')}
+      ${sent[id] ? `<div class="small muted">${fmtTime(sent[id])} 已擬信</div>` : ''}${nd ? `<div class="small muted">${fmtTime(nd.ts)} 已頁面通知</div>` : ''}
+      <div class="row" style="margin-top:4px"><span class="spacer"></span><a class="btn ghost sm" href="${esc(lineupMail(s, x))}" target="_blank" rel="noopener" data-mailed="${esc(id)}">${icon('mail')}信件催繳</a><button class="btn ghost sm" data-nudge="${esc(id)}">${icon('bell')}頁面通知</button></div></div>`; }).join('')}
     ${l.length > 5 ? `<button class="btn plain sm" data-mailall>${mailAll ? '只顯示前 5 隊' : `顯示全部 ${l.length} 隊`}</button>` : ''}</div>`;
 }
 
@@ -1790,6 +1794,15 @@ document.addEventListener('click', async ev => {
   if ('nudgeDel' in d) {
     const m = D.byId.get(modal.mid), S = modal.side === 'a' ? m.A : m.B, tk = teamKey(m.ev, S.name), mid = modal.mid; modal = null; drawModal();
     writePaths({ [`nudge/${tk}/${mid}`]: null }).then(() => toast(`已收回給 ${S.name} 的通知`)).catch(err => toast(`收回失敗：${err.message || err}`));
+    return;
+  }
+  if (d.nudgeall) {
+    const st = getState(), list = pendingOnline(st).filter(x => x.m.ev === d.nudgeall);
+    if (!list.length) return;
+    if (!confirm(`對 ${d.nudgeall} ${list.length} 隊未送出點單的隊伍送出頁面通知？`)) return;
+    const up = {}, now = Date.now();
+    list.forEach(x => { up[`nudge/${teamKey(x.m.ev, x.team)}/${x.m.id}`] = JSON.stringify({ text: nudgeDefault(st, x.m), ts: now }); });
+    writePaths(up).then(() => toast(`已通知 ${d.nudgeall} ${list.length} 隊`)).catch(err => toast(`通知失敗：${err.message || err}`));
     return;
   }
   if ('nudgeOk' in d) {
