@@ -3,7 +3,7 @@ import { derive, sideText, EVENT_FULL, EVENT_ORDER, fmtTime, POINTS, gameWinner,
 import { slotOf } from './timetable.js';
 import { toCn } from '../../js/util.js';
 import { getState, subscribe, auth, onAuth, loadHistory } from './store.js';
-import { esc, $, chip, board, header, names, lineName, icon, STATUS_TEXT, groupTables, callList, whenFree, defaultEv, tieRulesHtml } from './ui.js';
+import { esc, $, chip, board, header, names, lineName, icon, STATUS_TEXT, groupTables, callList, whenFree, defaultEv, tieRulesHtml, tieExplainHtml } from './ui.js';
 import { bracketSvg } from './tree.js';
 import { timetableHtml } from './ttview.js';
 
@@ -159,7 +159,7 @@ function viewAnn(s, key) {
 const shown = m => m.status !== 'wait' && m.status !== 'ready';
 function viewSched() {
   const e = D.events.find(x => x.name === curEv);
-  const groups = e.team ? groupTables(e, shown) : '';
+  const groups = e.team ? groupTables(e, shown, { explain: true }) : '';
   const ko = e.team ? e.matches.filter(m => m.stage === 'F') : e.matches;
   const t = bracketSvg(ko, e.team, { pos: true });
   const tree = t.svg ? `<div class="panel flat"><div class="row"><h2 style="margin:0">${e.team ? '決賽' : '籤表'}</h2><span class="spacer"></span>
@@ -177,7 +177,10 @@ function viewSched() {
 function tieRules(on) {
   let h = document.getElementById('tiem');
   if (!h) { h = document.createElement('div'); h.id = 'tiem'; document.body.append(h); }
-  h.innerHTML = on ? `<div class="modal-bg" data-tiebg><div class="modal" style="width:min(560px,100%)"><div class="row"><h2 style="margin:0">互咬計算規則</h2><span class="spacer"></span><button class="btn ghost sm" data-tieclose aria-label="關閉">${icon('close')}</button></div>${tieRulesHtml()}</div></div>` : '';
+  // on 為「項目|組別」時顯示該組名次怎麼算
+  let title = '互咬計算規則', body = on ? tieRulesHtml() : '';
+  if (typeof on === 'string') { const [ev, L] = on.split('|'); const e = D.events.find(x => x.name === ev), g = e && e.groups.find(x => x.letter === L); if (!g) return; title = `${ev} ${L} 組名次計算`; body = tieExplainHtml(e, g); }
+  h.innerHTML = on ? `<div class="modal-bg" data-tiebg><div class="modal" style="width:min(560px,100%)"><div class="row"><h2 style="margin:0">${esc(title)}</h2><span class="spacer"></span><button class="btn ghost sm" data-tieclose aria-label="關閉">${icon('close')}</button></div>${body}</div></div>` : '';
   const bg = h.querySelector('[data-tiebg]'); if (bg) bg.onclick = ev => { if (ev.target === bg) tieRules(false); };
   const x = h.querySelector('[data-tieclose]'); if (x) x.onclick = () => tieRules(false);
 }
@@ -249,6 +252,7 @@ document.addEventListener('click', ev => {
     else if (b.dataset.hy) { hy = b.dataset.hy === 'cur' ? null : Number(b.dataset.hy); render(); }
     else if (b.dataset.ev) { curEv = b.dataset.ev; evPicked = true; render(); }
     else if ('tierules' in b.dataset) tieRules(true);
+    else if (b.dataset.tiegrp) tieRules(b.dataset.tiegrp);
     else if ('tieclose' in b.dataset) tieRules(false);
     else if (b.dataset.zoom) { zoom = Math.min(1.6, Math.max(0.4, zoom + 0.2 * Number(b.dataset.zoom))); render(); }
     else if ('close' in b.dataset) { detail = null; drawDetail(); }

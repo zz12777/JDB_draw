@@ -276,7 +276,7 @@ export function podium(e) {
 // 3. 只剩兩隊相同：看兩隊之間的勝負
 // 4. 全部相同：由裁判長抽籤
 // 棄權：整場棄權算 3:0、每點 3:0、每局 11:0；單點棄權算該點 3:0、每局 11:0
-function matchStats(m) {
+export function matchStats(m) {
   if (m.result && m.result.wo) {
     const aw = m.winner === 'a';
     return { p: aw ? [3, 0] : [0, 3], g: aw ? [9, 0] : [0, 9], s: aw ? [99, 0] : [0, 99] };

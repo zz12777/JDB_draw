@@ -1,5 +1,5 @@
 // 三個頁面共用的畫面元件
-import { sideText, EVENT_FULL, fmtTime } from './model.js';
+import { sideText, EVENT_FULL, fmtTime, matchStats } from './model.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, el = document) => el.querySelector(sel);
@@ -39,6 +39,7 @@ const ICONS = {
   chevup: '<path d="M4 10l4-4 4 4" fill="none"/>',
   close: '<path d="M4 4l8 8M12 4l-8 8" fill="none"/>',
   list: '<path d="M5.5 4.5h8M5.5 8h8M5.5 11.5h8M2.5 4.5h.5M2.5 8h.5M2.5 11.5h.5" fill="none"/>',
+  info: '<circle cx="8" cy="8" r="6" fill="none"/><path d="M8 7.2v4M8 4.9v.2" fill="none"/>',
   score: '<rect x="2.5" y="3.5" width="11" height="9" rx="1" fill="none"/><path d="M8 3.5v9" fill="none"/>',
 };
 export const icon = n => `<svg class="icon" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none">${ICONS[n]}</svg>`;
@@ -186,8 +187,8 @@ export function groupTables(e, shown, opt = {}) {
     const tag = t => (g.rank.c === t ? '<span class="chip ready rk">冠</span>' : g.rank.r === t ? '<span class="chip reported rk">亞</span>' : '');
     const pad = n => '<td></td>'.repeat(n);
     const nmw = Math.max(4, ...g.teams.map(t => [...String(t)].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.55), 0))) + 2.6 + (g.rank.c || g.rank.r ? 1.6 : 0);
-    return `<div class="grpw"><table class="grp" style="--nmw:${nmw.toFixed(1)}em;--nc:${N}"><thead><tr><th class="hd">${g.letter} 組</th>${Array.from({ length: N }, (_, i) => `<th>${g.teams[i] ? `${i + 1}<span class="tn"> ${esc(g.teams[i])}</span>` : ''}</th>`).join('')}<th class="wl">勝</th><th class="wl">敗</th></tr></thead><tbody>
-      ${g.teams.map((t, i) => `<tr><td class="nm"><span class="ix">${i + 1}</span>${tag(t)}${esc(t)}</td>${g.teams.map((u, j) => (i === j ? '<td class="diag"></td>' : cell(t, u, i, j))).join('')}${pad(N - g.teams.length)}<td>${st(t).w}</td><td>${st(t).l}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="grpw"><table class="grp" style="--nmw:${nmw.toFixed(1)}em;--nc:${N}"><thead><tr><th class="hd">${g.letter} 組${opt.explain && g.table.all && g.table.rows.some(r => r.tie) ? ` <button class="btn ghost sm tiebtn" data-tiegrp="${esc(e.name)}|${esc(g.letter)}" title="名次怎麼算" aria-label="名次怎麼算">${icon('info')}</button>` : ''}</th>${Array.from({ length: N }, (_, i) => `<th>${g.teams[i] ? `${i + 1}<span class="tn"> ${esc(g.teams[i])}</span>` : ''}</th>`).join('')}<th class="wl">勝</th><th class="wl">敗</th></tr></thead><tbody>
+      ${g.teams.map((t, i) => `<tr><td class="nm"><span class="ix">${i + 1}</span>${esc(t)}${tag(t)}</td>${g.teams.map((u, j) => (i === j ? '<td class="diag"></td>' : cell(t, u, i, j))).join('')}${pad(N - g.teams.length)}<td>${st(t).w}</td><td>${st(t).l}</td></tr>`).join('')}</tbody></table></div>`;
   }).join('');
 }
 
@@ -283,4 +284,42 @@ export function tieRulesHtml() {
     <li>全部都相同，由<b>裁判長抽籤</b>決定。</li>
   </ol>
   <div class="tiebox"><b>例：三隊各 1 勝 1 敗</b><br>A 3:0 勝 B、B 3:1 勝 C、C 3:2 勝 A。<br>點數：A 5:3、C 4:5、B 3:4，勝率 A &gt; C &gt; B，名次為 A、C、B。</div>`;
+}
+
+/** 勝場相同的隊伍怎麼分出高低：兩隊看對戰；三隊以上看第一個分得出來的勝率 */
+function tieLine(ts, tot, why) {
+  if (ts.length === 2) return why.find(l => l.startsWith('兩隊對戰')) || why[why.length - 1] || '';
+  const val = (w, l) => (l === 0 ? (w ? Infinity : 0) : w / l), show = (w, l) => (l === 0 ? (w ? '全勝' : '0') : (w / l).toFixed(2));
+  for (const [k, label] of [['p', '點數'], ['g', '局數'], ['s', '分數']]) {
+    const vs = ts.map(t => val(...tot[t][k]));
+    if (new Set(vs.map(v => v.toFixed ? v.toFixed(6) : v)).size > 1) {
+      const order = ts.slice().sort((a, b) => val(...tot[b][k]) - val(...tot[a][k]));
+      const tail = why.filter(l => l.startsWith('兩隊對戰') || l.includes('抽籤'));
+      return `比${label}勝率：${order.map(t => `${t} ${show(...tot[t][k])}`).join(' > ')}${tail.length ? `；${tail.join('；')}` : ''}`;
+    }
+  }
+  return '點數、局數、分數勝率都相同，由裁判長抽籤';
+}
+/** 某一組的名次怎麼算出來：勝場、勝場相同的隊伍彼此之間的比賽與勝率、最後名次 */
+export function tieExplainHtml(e, g) {
+  const rows = g.table.rows, done = g.matches.filter(m => m.confirmed);
+  const r2 = (w, l) => (l === 0 ? (w ? '全勝' : '0') : (w / l).toFixed(2));
+  const byW = [...new Set(rows.map(r => r.w))].sort((a, b) => b - a);
+  const tag = t => (g.rank.c === t ? '冠軍' : g.rank.r === t ? '亞軍' : '');
+  let html = `<h3 style="margin:10px 0 4px">1. 勝場數</h3><table class="list small"><thead><tr><th>隊伍</th><th>勝</th><th>敗</th></tr></thead><tbody>${rows.slice().sort((a, b) => b.w - a.w).map(r => `<tr><td>${esc(r.team)}</td><td>${r.w}</td><td>${r.l}</td></tr>`).join('')}</tbody></table>`;
+  let n = 2;
+  byW.forEach(w => {
+    const ts = rows.filter(r => r.w === w).map(r => r.team);
+    if (ts.length < 2) return;
+    const among = done.filter(m => ts.includes(m.A.name) && ts.includes(m.B.name));
+    const tot = Object.fromEntries(ts.map(t => [t, { p: [0, 0], g: [0, 0], s: [0, 0] }]));
+    among.forEach(m => { const st = matchStats(m); ['p', 'g', 's'].forEach(k => { tot[m.A.name][k][0] += st[k][0]; tot[m.A.name][k][1] += st[k][1]; tot[m.B.name][k][0] += st[k][1]; tot[m.B.name][k][1] += st[k][0]; }); });
+    const why = [...new Set(rows.filter(r => ts.includes(r.team)).flatMap(r => r.why || []))];
+    html += `<h3 style="margin:14px 0 4px">${n++}. ${w} 勝的 ${ts.length} 隊，只看彼此之間的比賽</h3>
+      <ul class="small" style="margin:4px 0;padding-left:20px">${among.map(m => { const aw = m.winner === 'a'; return `<li>${esc(aw ? m.A.name : m.B.name)} ${m.score[aw ? 0 : 1]}:${m.score[aw ? 1 : 0]} 勝 ${esc(aw ? m.B.name : m.A.name)}</li>`; }).join('')}</ul>
+      <table class="list small"><thead><tr><th>隊伍</th><th>點數</th><th>點數勝率</th><th>局數</th><th>分數</th></tr></thead><tbody>${ts.map(t => `<tr><td>${esc(t)}</td><td>${tot[t].p[0]}:${tot[t].p[1]}</td><td>${r2(...tot[t].p)}</td><td>${tot[t].g[0]}:${tot[t].g[1]}</td><td>${tot[t].s[0]}:${tot[t].s[1]}</td></tr>`).join('')}</tbody></table>
+      <div class="tiebox" style="margin-top:6px">${esc(tieLine(ts, tot, why))}</div>`;
+  });
+  html += `<h3 style="margin:14px 0 4px">${n}. 名次</h3><ol class="small" style="margin:4px 0;padding-left:20px">${rows.map(r => `<li>${esc(r.team)}${tag(r.team) ? `　<b>${tag(r.team)}</b>` : ''}${r.lot ? '　由裁判長抽籤' : ''}</li>`).join('')}</ol>`;
+  return html;
 }
