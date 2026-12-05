@@ -755,3 +755,5 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .svrow .ckc { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
 .gamerow .ckc input { width: 24px; height: 24px; padding: 0; accent-color: var(--blue); }
 .svrow select { width: 100%; font-size: 15px; padding: 6px 4px; }
+.opplist { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.opplist span { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; text-align: center; background: #fff; }

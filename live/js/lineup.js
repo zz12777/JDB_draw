@@ -117,6 +117,18 @@ function showNudge(ms, sp) {
 }
 
 const fin0 = sub => !!(sub && sub.final);
+/** 對手的參賽名單（報名名單，公開資料；看不到對手點單） */
+function oppRoster(mid) {
+  const s = getState(), m = derive(s).byId.get(mid); if (!m) return;
+  const info = teamInfo(cur); const opp = m.A && m.A.name === info.team ? m.B : m.A;
+  if (!opp || !opp.name) return;
+  const e = (s.events || []).find(x => x.name === m.ev) || {};
+  const list = [...new Set(((e.rosters || {})[opp.name] || []).flat().filter(Boolean))];
+  let host = document.getElementById('oppm');
+  if (!host) { host = document.createElement('div'); host.id = 'oppm'; document.body.append(host); }
+  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,100%)"><div class="row"><h2 style="margin:0">${esc(opp.name)}</h2><span class="spacer"></span><button class="btn ghost sm" data-oppclose aria-label="關閉">${icon('close')}</button></div>
+    <p class="small muted" style="margin:4px 0 10px">參賽名單</p>${list.length ? `<div class="opplist">${list.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : '<p class="muted">大會尚未匯入此隊名單</p>'}</div></div>`;
+}
 function matchCard(m, info) {
   const side = m.A && m.A.name === info.team ? 'a' : 'b';
   const opp = side === 'a' ? m.B : m.A;
@@ -146,7 +158,7 @@ function matchCard(m, info) {
     <div class="luform">${POINTS.map((p, i) => `<div class="lurow"><span class="lul">第${'一二三四五'[i]}點<small>${p.dbl ? '雙打' : '單打'}</small></span>
       <span class="luin">${p.dbl ? sel(i, 0, (l[i] || [])[0]) + sel(i, 1, (l[i] || [])[1]) : sel(i, null, l[i])}</span></div>`).join('')}</div>
     <p class="small" id="lu-warn" style="color:var(--red);min-height:18px;margin:6px 0"></p>
-    <div class="row"><button class="btn" data-send="${esc(m.id)}">${icon('check')}送出點單</button></div>
+    <div class="row"><button class="btn" data-send="${esc(m.id)}">${icon('check')}送出點單</button><span class="spacer"></span>${opp && opp.name ? `<button class="btn ghost sm" data-opp="${esc(m.id)}">看對手參賽名單</button>` : ''}</div>
     ${r.length ? '' : '<p class="small muted">大會尚未匯入此隊名單，請直接輸入姓名。</p>'}${logView(sub)}</div>`;
 }
 const lineupView = l => `<table class="list luview"><tbody>${POINTS.map((p, i) => `<tr><td class="muted small nowrap">第${'一二三四五'[i]}點 ${p.dbl ? '雙' : '單'}</td><td>${esc(lineName(l, i)) || '<span class="muted">未填</span>'}</td></tr>`).join('')}</tbody></table>`;
@@ -230,6 +242,8 @@ document.addEventListener('click', async ev => {
   const d = t.dataset;
   if (d.ackstart) { try { localStorage.setItem(d.ackstart, '1'); } catch (e) { /* 無法記住也沒關係 */ } render(); return; }
   if (d.ack) { const x = nudge[d.ack]; if (x) { try { localStorage.setItem(ackKey(d.ack, x), '1'); } catch (e) { /* 無法記住也沒關係 */ } } render(); return; }
+  if (d.opp) { oppRoster(d.opp); return; }
+  if ('oppclose' in d) { const h = document.getElementById('oppm'); if (h) h.innerHTML = ''; return; }
   if ('in' in d) signIn();
   else if ('out' in d) { ev.preventDefault(); signOut(); }
   else if (d.team) { cur = d.team; open = null; listenTeam(); render(); }
