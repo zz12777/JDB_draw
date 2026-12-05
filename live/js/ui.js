@@ -149,8 +149,8 @@ export function board(state, d, opt = {}) {
  */
 export function deskBoard(state, d, opt = {}) {
   const n = state.tables || 24, per = perCol(n);
-  // 個人賽：校名一行、姓名一行；團體賽：隊名一行
-  const side = x => `<span class="wn">${x && x.school ? `<span class="sch">${esc(x.school)}</span>` : ''}<span class="nm">${String((x && x.name) || '').split(/[\/／]/).map(esc).join('<br>')}</span></span>`;
+  // 個人賽：校名一行、姓名一行（雙打寫成 甲/乙 同一行）；團體賽：隊名一行
+  const side = x => `<span class="wn">${x && x.school ? `<span class="sch">${esc(x.school)}</span>` : ''}<span class="nm">${String((x && x.name) || '').split(/\s*[\/／]\s*/).map(esc).join('/')}</span></span>`;
   const cell = t => {
     const r = Math.ceil(t / per), c = t - (r - 1) * per;
     const pos = `style="--r:${r};--c:${c}"`;
