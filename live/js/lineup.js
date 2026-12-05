@@ -146,7 +146,9 @@ function matchCard(m, info) {
     return `<div class="panel">${head}${ng}<div class="row">${status}</div>${l ? lineupView(l) : ''}${logView(sub)}</div>`;
   }
   if (open !== m.id) {
-    return `<div class="panel">${head}${ng}<div class="row">${status}<span class="spacer"></span><button class="btn ${sub ? 'ghost' : ''} sm" data-open="${esc(m.id)}">${icon('edit')}${sub ? '繼續編輯' : '填寫點單'}</button></div>
+    // 大會代填過：隊伍可以直接採用（不用再送出），或修改後送出一次
+    const proxied = sub && !sub.final && ((sub.log || []).slice(-1)[0] || {}).a === '大會代填';
+    return `<div class="panel">${head}${ng}<div class="row">${proxied ? '<span class="chip warn">大會已代填</span>' : status}<span class="spacer"></span><button class="btn ${sub ? 'ghost' : ''} sm" data-open="${esc(m.id)}">${icon('edit')}${sub ? '繼續編輯' : '填寫點單'}</button></div>
       ${sub ? lineupView(sub.lu) : ''}${logView(sub)}</div>`;
   }
   const l = draft[m.id] || (sub && sub.lu) || [];

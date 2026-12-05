@@ -1930,6 +1930,14 @@ document.addEventListener('click', async ev => {
     if (started) updateMatch(modal.mid, r => { r.lineup = r.lineup || {}; r.lineup[d.luSave] = l; });
     else update(st => { st.dlu = st.dlu || {}; st.dlu[modal.mid] = { ...(st.dlu[modal.mid] || {}), [d.luSave]: l }; });
     luLog(modal.mid, d.luSave, '代填');
+    // 隊伍那邊也看得到大會代填的內容：可以直接採用，或修改後送出一次（送出的以最後改的為主）
+    if (!started) {
+      const st = getState(), m = D.byId.get(modal.mid), S = d.luSave === 'a' ? m.A : m.B;
+      if (S && S.name && teamMails(st, m.ev, S.name).length) {
+        const tk = teamKey(m.ev, S.name), o = ((st.olu || {})[m.id] || {})[tk];
+        if (!(o && o.final)) writePaths({ [`olu/${m.id}/${tk}`]: JSON.stringify({ ...(o || {}), lu: l, final: false, ts: Date.now(), log: ((o && o.log) || []).concat({ by: '大會台', ts: Date.now(), a: '大會代填' }).slice(-30) }) }).catch(() => {});
+      }
+    }
     drawModal();
     $(`[data-lu-warn="${d.luSave}"]`).textContent = w;
     toast('排點已儲存');
