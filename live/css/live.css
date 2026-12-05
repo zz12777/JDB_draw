@@ -752,5 +752,5 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 
 /* 裁判紀錄區：先發球、暫停打勾 */
 .svrow { margin-bottom: 2px; }
-.svrow .ckc { display: flex; justify-content: center; align-items: center; min-height: 36px; cursor: pointer; }
+.svrow .ckc { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
 .gamerow .ckc input { width: 24px; height: 24px; padding: 0; accent-color: var(--blue); }

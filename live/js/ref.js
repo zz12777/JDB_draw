@@ -141,7 +141,7 @@ function viewMatch() {
   return `${askPanel}${head}<div class="panel">
     <div class="row"><h2 style="margin:0">${m.team ? `第${'一二三四五'[point]}點` : '各局比分'}</h2><span class="spacer"></span>${m.team ? '<button class="btn ghost sm" data-points>選擇其他點</button>' : ''}</div>
     <div class="gamerow small muted" style="margin-top:8px"><span></span><span class="gname" data-gn="a">${two(pa)}</span><span class="gname" data-gn="b">${two(pb)}</span><span></span></div>
-    ${(() => { const sv = (m.team ? ((m.rec.pts || [])[point] || {}).sv : m.rec.sv) || {}; const ck = (k, sd, on) => `<label class="ckc"><input type="checkbox" data-${k}="${sd}" ${on ? 'checked' : ''}></label>`;
+    ${(() => { const sv = (m.team ? ((m.rec.pts || [])[point] || {}).sv : m.rec.sv) || {}; const ck = (k, sd, on) => `<label class="ckc"><input type="checkbox" data-${k}="${sd}" ${on ? 'checked' : ''}>${k === 'to' ? `<span class="small muted" data-tot="${sd}">${on > 1 ? fmtTime(on) : ''}</span>` : ''}</label>`;
       return `<div class="gamerow svrow"><span class="small">先發球</span>${ck('sv', 'a', sv.s === 'a')}${ck('sv', 'b', sv.s === 'b')}<span></span></div>
     <div class="gamerow svrow"><span class="small">暫停</span>${ck('to', 'a', sv.ta)}${ck('to', 'b', sv.tb)}<span></span></div>`; })()}
     ${[0, 1, 2, 3, 4].map(gi => `<div class="gamerow"><span class="small">第${'一二三四五'[gi]}局</span>
@@ -322,13 +322,15 @@ document.addEventListener('change', ev => {
   const m = x.m, pi = point;
   if (otherRef(m)) { render(); toast(`本桌已由 ${otherRef(m)} 記錄`); return; }
   if (t.dataset.sv && t.checked) $$('[data-sv]').forEach(o => { if (o !== t) o.checked = false; });
+  // 暫停：旁邊顯示按下的時間
+  if (t.dataset.to) { const sp = $(`[data-tot="${t.dataset.to}"]`); if (sp) sp.textContent = t.checked ? fmtTime(Date.now()) : ''; }
   updateMatch(m.id, r => {
     claim(r);
     let o;
     if (m.team) { r.pts = r.pts || []; o = r.pts[pi] = r.pts[pi] || {}; if (!o.table) o.table = table; } else o = r;
     const sv = { ...(o.sv || {}) };
     if (t.dataset.sv) { if (t.checked) sv.s = t.dataset.sv; else delete sv.s; }
-    else { const k = t.dataset.to === 'a' ? 'ta' : 'tb'; if (t.checked) sv[k] = 1; else delete sv[k]; }
+    else { const k = t.dataset.to === 'a' ? 'ta' : 'tb'; if (t.checked) sv[k] = Date.now(); else delete sv[k]; }
     o.sv = sv;
   });
 });
