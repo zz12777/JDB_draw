@@ -220,8 +220,7 @@ function refresh() {
   if (tot) tot.textContent = `${m.score[0]} : ${m.score[1]}`;
   // 分出勝負不自動跳轉：按鈕改成「本場結束，勝方簽名」，由裁判確認後再按
   const db = $('#donebtn'); if (db) { const t = doneText(m); db.style.display = t ? '' : 'none'; db.querySelector('span').textContent = t; }
-  // 選點畫面：其他桌（拆桌）開始記錄或比分更新時重畫，才看得到哪一點在別桌打
-  if (m.team && point == null) { const ae = document.activeElement; if (!(ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))) setTimeout(render, 0); return; }
+  if (m.team && point == null) return; // 選點畫面由資料更新時的整頁重畫處理
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
   [0, 1, 2, 3, 4].forEach(gi => {
     const ok = $(`[data-ok="${gi}"]`); if (!ok) return;
