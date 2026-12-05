@@ -248,10 +248,12 @@ function card(m) {
   const sideRow = (k, S) => {
     const win = m.winner === k;
     const slip = m.rec.slip && m.rec.slip[k];
-    const paper = m.team && S && S.name && paperSet.has(`${m.ev}|${S.name}`);
+    // 開打後點單已經用不到，不再顯示點單標籤
+    const started = !!m.rec.start || m.status === 'done';
+    const paper = !started && m.team && S && S.name && paperSet.has(`${m.ev}|${S.name}`);
     const on = m.rec.olSrc && m.rec.olSrc[k];
     // 點單狀態：線上已送出（綠）、大會台已收紙本（藍）、線上編輯中（黃）；要用紙本的隊伍標「紙」並勾已發點單
-    const st = !m.team ? '' : on ? `<span class="ltag ok" title="線上點單 ${fmtTime(on.ts)} 送出">已送出</span>`
+    const st = !m.team || started ? '' : on ? `<span class="ltag ok" title="線上點單 ${fmtTime(on.ts)} 送出">已送出</span>`
       : m.lineupOk[k] ? '<span class="ltag got" title="大會台已輸入點單">已收</span>'
       : draftLu(getState(), m, k) ? '<span class="ltag edit" title="線上點單編輯中，尚未送出">編輯中</span>' : '';
     return `<div class="sd ${win ? 'win' : ''}">
