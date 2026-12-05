@@ -154,12 +154,14 @@ function handovers(s) {
   });
   return out.sort((a, b) => b.ts - a.ts);
 }
+/** 香山的裁判前面加（香山），大會比較認得出來 */
+const xsName = (s, n) => `${orgOf(s, n) === '香山' ? '<span class="muted">（香山）</span>' : ''}${esc(n)}`;
 function handPanel(s) {
   const l = handovers(s);
   if (!l.length) return '';
   return `<div class="panel handp"><h2 style="color:var(--red)">裁判更換確認</h2>
     <p class="small muted" style="margin:0 0 6px">請確認接手的是大會派去的裁判。不是的話請馬上到該桌確認，並在「裁判資料設定」更換裁判密碼。</p>
-    ${l.map(x => `<div class="handrow"><span>第 ${esc(x.t)} 桌　${esc(x.m.ev)} ${esc(x.m.no)}　${fmtTime(x.ts)} 由 <b>${esc(x.from)}</b> 換成 <b>${esc(x.to)}</b></span><button class="btn sm" data-handok="${esc(x.key)}">${icon('check')}確認</button></div>`).join('')}</div>`;
+    ${l.map(x => `<div class="handrow"><span>第 ${esc(x.t)} 桌　${esc(x.m.ev)} ${esc(x.m.no)}　${fmtTime(x.ts)} 由 <b>${xsName(s, x.from)}</b> 換成 <b>${xsName(s, x.to)}</b></span><button class="btn sm" data-handok="${esc(x.key)}">${icon('check')}確認</button></div>`).join('')}</div>`;
 }
 
 // ---------------- 時間表 ----------------
@@ -411,11 +413,14 @@ function lineupMail(s, x) {
   // 用 Gmail 網頁版開好草稿（大會台登入的 Google 帳號寄出）
   return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(x.mails.join(','))}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+let olOpen = true;
 function onlinePanel(s) {
   const l = pendingOnline(s);
   if (!l.length) return '';
   const sent = (s.notices || {}).mail || {};
-  return `<div class="panel"><h2>線上點單未填（${l.length}）</h2>
+  const head = `<div class="row phead" data-olopen role="button" tabindex="0" aria-expanded="${olOpen}"><h2 style="margin:0">線上點單未填（${l.length}）</h2><span class="spacer"></span>${icon(olOpen ? 'chevup' : 'chevdown')}</div>`;
+  if (!olOpen) return `<div class="panel">${head}</div>`;
+  return `<div class="panel">${head}<div style="margin-top:8px"></div>
     ${(mailAll ? l : l.slice(0, 5)).map(x => { const id = `${x.m.id}|${x.k}`; return `<div class="alertbox"><div class="small ameta">${esc(x.m.ev)} ${esc(x.m.no)}${x.slot ? `　表定 ${esc(x.slot.s)}` : ''}${sent[id] ? `　${fmtTime(sent[id])} 已擬信` : ''}</div>
       <div><b>${esc(x.team)}</b> 尚未填寫線上點單</div>
       <div class="row" style="margin-top:4px"><span class="small muted" style="flex:1">${x.mails.length} 個信箱${nudgeOf(s, x.m, x.k) ? `　${fmtTime(nudgeOf(s, x.m, x.k).ts)} 已頁面通知` : ''}</span><a class="btn ghost sm" href="${esc(lineupMail(s, x))}" target="_blank" rel="noopener" data-mailed="${esc(id)}">${icon('mail')}信件催繳</a><button class="btn ghost sm" data-nudge="${esc(id)}">${icon('bell')}頁面通知</button></div></div>`; }).join('')}
@@ -1140,7 +1145,7 @@ function tkList() {
 function tkPanel() {
   const l = tkList();
   if (!l.length) return '';
-  return `<div class="panel handp"><h2 style="color:var(--red)">接手請求</h2>${l.map(({ m, t, q }) => `<div class="handrow"><span>第 ${t} 桌　${esc(m.ev)} ${esc(m.no)}　${fmtTime(q.ts)} <b>${esc(q.by)}</b> 請求接手（目前 ${esc((m.rec.refs || {})[t] || '未登記')}）</span>
+  return `<div class="panel handp"><h2 style="color:var(--red)">接手請求</h2>${l.map(({ m, t, q }) => `<div class="handrow"><span>第 ${t} 桌　${esc(m.ev)} ${esc(m.no)}　${fmtTime(q.ts)} <b>${xsName(getState(), q.by)}</b> 請求接手（目前 ${(m.rec.refs || {})[t] ? xsName(getState(), m.rec.refs[t]) : '未登記'}）</span>
     <button class="btn sm" data-tkok="${esc(m.id)}|${t}">${icon('check')}同意接手</button><button class="btn ghost sm" data-tkno="${esc(m.id)}|${t}">拒絕</button></div>`).join('')}</div>`;
 }
 function swapPanel() {
@@ -1713,6 +1718,7 @@ document.addEventListener('click', ev => {
   if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
   if (ev.target.closest('[data-onlineopen]')) { onlineOpen = !onlineOpen; render(); return; }
   if (ev.target.closest('[data-watchopen]')) { watchOpen = !watchOpen; render(); return; }
+  if (ev.target.closest('[data-olopen]')) { olOpen = !olOpen; render(); return; }
   const fd = ev.target.closest('[data-fbdel]');
   if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;
