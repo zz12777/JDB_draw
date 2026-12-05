@@ -261,3 +261,26 @@ const selecting = () => { try { const x = getSelection(); return !!x && !x.isCol
 const flush = () => { const l = [...owed]; owed.clear(); l.forEach(([fn, a]) => fn(...a)); };
 document.addEventListener('selectionchange', () => { if (!pressing && owed.size && !selecting()) setTimeout(() => { if (!pressing && !selecting()) flush(); }, 60); });
 export const whenFree = fn => (...a) => { if (pressing || selecting()) owed.set(fn, a); else fn(...a); };
+
+/** 預設顯示的項目：第二天先顯示男團，男團全部打完改顯示社團；其他時候照項目順序第一個 */
+export function defaultEv(s, D, pills, now = new Date()) {
+  const ds = ((s && s.dates) || []).filter(Boolean);
+  const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const has = n => D.events.some(e => e.name === n);
+  const done = n => { let any = false, all = true; D.byId.forEach(m => { if (m.ev !== n) return; any = true; if (m.status !== 'done') all = false; }); return any && all; };
+  if (ds.length >= 2 && iso >= ds[1]) {
+    if (has('男團') && !done('男團')) return '男團';
+    if (has('社團')) return '社團';
+  }
+  return pills.length ? pills[0].name : null;
+}
+
+/** 團體賽預賽互咬規則（大會台與即時賽程共用） */
+export function tieRulesHtml() {
+  return `<ol style="padding-left:22px;line-height:1.8;margin:8px 0">
+    <li><b>勝場數</b>多者名次在前。</li>
+    <li>勝場相同的隊伍，<b>只看他們彼此之間的比賽</b>，依序比：點數勝率（勝點／敗點）、局數勝率（勝局／敗局）、分數勝率（得分／失分）。</li>
+    <li>全部都相同，由<b>裁判長抽籤</b>決定。</li>
+  </ol>
+  <div class="tiebox"><b>例：三隊各 1 勝 1 敗</b><br>A 3:0 勝 B、B 3:1 勝 C、C 3:2 勝 A。<br>點數：A 5:3、C 4:5、B 3:4，勝率 A &gt; C &gt; B，名次為 A、C、B。</div>`;
+}

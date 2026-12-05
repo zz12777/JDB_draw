@@ -3,7 +3,7 @@ import { derive, sideText, EVENT_FULL, EVENT_ORDER, fmtTime, POINTS, gameWinner,
 import { slotOf } from './timetable.js';
 import { toCn } from '../../js/util.js';
 import { getState, subscribe, auth, onAuth, loadHistory } from './store.js';
-import { esc, $, chip, board, header, names, lineName, icon, STATUS_TEXT, groupTables, callList, whenFree } from './ui.js';
+import { esc, $, chip, board, header, names, lineName, icon, STATUS_TEXT, groupTables, callList, whenFree, defaultEv, tieRulesHtml } from './ui.js';
 import { bracketSvg } from './tree.js';
 import { timetableHtml } from './ttview.js';
 
@@ -15,6 +15,7 @@ import { BOOK, bookHtml } from './book.js';
 import { fbButton } from './feedback.js';
 import { sideTargets, followBtn, toggleFollow, followList, labelOf, pendingNotes, markSeen, noteHtml } from './follow.js';
 
+let evPicked = false;
 let tab = 'sched', curEv = null, hy = null, q = '', zoom = 1, detail = null, composing = false;
 let D = null;
 const TABS = [['sched', '賽程'], ['time', '時間表'], ['live', '桌況/廣播'], ['ann', '成績公告'], ['book', '秩序冊']];
@@ -27,7 +28,8 @@ function render() {
   $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: fbButton() });
   if (tab === 'time' && !s.sched) tab = 'sched';
   $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'time' || s.sched).map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}<span>${t}</span></button>`).join('');
-  if (!curEv || !D.events.some(e => e.name === curEv)) curEv = D.events[0] ? byPill(D.events)[0].name : null;
+  // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）
+  if (!evPicked || !curEv || !D.events.some(e => e.name === curEv)) curEv = D.events[0] ? defaultEv(s, D, byPill(D.events)) : null;
   // 搜尋框只建立一次，之後只更新下方內容（重畫輸入框會打斷注音等輸入法）
   if (!$('#q')) $('#main').innerHTML = `<label class="sbox">${icon('search')}<input id="q" class="search" type="search" placeholder="學校、隊名或姓名"></label><div style="height:12px"></div><div id="content"></div>`;
   if ($('#q').value !== q && !composing) $('#q').value = q;
@@ -163,7 +165,7 @@ function viewSched() {
   const tree = t.svg ? `<div class="panel flat"><div class="row"><h2 style="margin:0">${e.team ? '決賽' : '籤表'}</h2><span class="spacer"></span>
       <button class="btn ghost sm" data-zoom="-1" aria-label="縮小" title="縮小">${icon('zoomOut')}</button><button class="btn ghost sm" data-zoom="1" aria-label="放大" title="放大">${icon('zoomIn')}</button></div>
     <div class="treebox" style="margin-top:10px">${t.svg.replace(/width="[\d.]+" height="[\d.]+"/, `width="${Math.round(t.width * zoom)}" height="${Math.round(t.height * zoom)}"`)}</div></div>` : '';
-  const pre = groups ? `<div class="panel flat"><h2>預賽</h2>${groups}</div>` : '';
+  const pre = groups ? `<div class="panel flat"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">預賽</h2><span class="spacer"></span><button class="btn ghost sm" data-tierules>互咬計算規則</button></div>${groups}</div>` : '';
   // 決賽籤表公開後排到預賽上面
   const pub = e.team && (getState().events || []).some(x => x.name === e.name && x.finalPub);
   return `<div class="pills" style="margin-bottom:12px">${byPill(D.events).map(x => `<button class="${x.name === curEv ? 'on' : ''}" data-ev="${x.name}">${x.name}</button>`).join('')}</div>
@@ -171,6 +173,14 @@ function viewSched() {
 }
 
 /** 搜尋：空白分開的每個詞都要出現（「陽明交大 綠」也找得到「陽明交大綠」）；學校、隊名、姓名，團體賽開賽後也找排點 */
+/** 互咬計算規則視窗（點空白處或叉叉關閉） */
+function tieRules(on) {
+  let h = document.getElementById('tiem');
+  if (!h) { h = document.createElement('div'); h.id = 'tiem'; document.body.append(h); }
+  h.innerHTML = on ? `<div class="modal-bg" data-tiebg><div class="modal" style="width:min(560px,100%)"><div class="row"><h2 style="margin:0">互咬計算規則</h2><span class="spacer"></span><button class="btn ghost sm" data-tieclose aria-label="關閉">${icon('close')}</button></div>${tieRulesHtml()}</div></div>` : '';
+  const bg = h.querySelector('[data-tiebg]'); if (bg) bg.onclick = ev => { if (ev.target === bg) tieRules(false); };
+  const x = h.querySelector('[data-tieclose]'); if (x) x.onclick = () => tieRules(false);
+}
 const terms = key => key.split(/\s+/).filter(Boolean);
 const sideHit = (x, ts) => !!x && ts.every(t => `${x.school || ''}${x.name || ''}`.replace(/\s/g, '').includes(t));
 function hit(m, key) {
@@ -237,7 +247,9 @@ document.addEventListener('click', ev => {
     else if (b.dataset.tab) { tab = b.dataset.tab; q = ''; render(); }
     else if (b.dataset.callsmore !== undefined) { callsOpen = !callsOpen; render(); }
     else if (b.dataset.hy) { hy = b.dataset.hy === 'cur' ? null : Number(b.dataset.hy); render(); }
-    else if (b.dataset.ev) { curEv = b.dataset.ev; render(); }
+    else if (b.dataset.ev) { curEv = b.dataset.ev; evPicked = true; render(); }
+    else if ('tierules' in b.dataset) tieRules(true);
+    else if ('tieclose' in b.dataset) tieRules(false);
     else if (b.dataset.zoom) { zoom = Math.min(1.6, Math.max(0.4, zoom + 0.2 * Number(b.dataset.zoom))); render(); }
     else if ('close' in b.dataset) { detail = null; drawDetail(); }
     return;

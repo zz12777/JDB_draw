@@ -2,7 +2,7 @@
 import { derive, isTeam, matchTitle, POINTS, callText, recallText, absences, fmtTime, parseTables, sideText, gameInvalid, gameWinner, EVENT_ORDER, EVENT_FULL, emptyState, podium, ANN_ORDER, ANN_NAME, dayLabel, callQueue, queueRuns } from './model.js';
 import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, onOnline, LOCAL, saveHistory, loadHistory, writePaths, readPath, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
 import { histKey, entryFromState, mergeHistory, HISTORY } from './history.js';
-import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree } from './ui.js';
+import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree, defaultEv, tieRulesHtml } from './ui.js';
 import { parseTimetable, slotOf } from './timetable.js';
 import { demoState } from './demo.js';
 import { timetableHtml, callOrder, cellMatches } from './ttview.js';
@@ -55,7 +55,8 @@ function render() {
   const badge = k => (k === 'setup' && fbNew ? '<span class="ndot" title="有新的問題與建議回報"></span>' : k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}${t}${badge(k)}</button>`).join('');
   if (!D.events.length && tab !== 'setup') tab = 'setup';
-  if (!curEv || !D.events.some(e => e.name === curEv)) curEv = D.events.length ? byPill(D.events)[0].name : null;
+  // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）
+  if (!evPicked || !curEv || !D.events.some(e => e.name === curEv)) curEv = D.events.length ? defaultEv(s, D, byPill(D.events), NOW()) : null;
   // 重畫時保留側欄、籤表、裁判列等自己的捲動位置，不然每次資料更新都跳回最上面
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]);
   const was = tab;
@@ -69,7 +70,7 @@ function render() {
 /** 右側欄跟著整頁捲動：比畫面高時，捲到底部才停住，不用在側欄裡另外捲 */
 function fitSide() { const e = document.querySelector('.side'); if (e) e.style.top = `${Math.min(8, innerHeight - e.offsetHeight - 8)}px`; }
 addEventListener('resize', fitSide);
-let lastEvR = null;
+let lastEvR = null, evPicked = false;
 const SCROLLERS = '.side, .refstrip, .treebox, .ttw, .recwrap, .rounds';
 let lastTab = null;
 
@@ -219,7 +220,7 @@ function queuePanel(s) {
   return `<div class="panel">${head}<div style="height:8px"></div>
     <table class="list qrun"><tbody>${runs.map((r, i) => `<tr class="${i ? '' : 'now'}"><td class="nowrap">${i ? '接著' : '現在'}</td>
       <td><button class="btn plain sm" data-ev="${esc(r.ev)}">${evTag(r.ev)}${esc(runText(r).slice(r.ev.length + 1))}</button></td><td class="small muted nowrap" style="text-align:right">${r.s ? `${esc(r.s)}　` : ''}${r.list.length} 場</td></tr>`).join('')}</tbody></table>${all.length > 2 ? `<button class="btn plain sm" data-qopen style="margin-top:4px">${icon(qOpen ? 'chevup' : 'chevdown')}${qOpen ? '收合' : `其他 ${Math.min(6, all.length) - 2} 段`}</button>` : ''}
-    <p class="small muted" style="margin:6px 0 0">同一時間個人賽先叫。大專團體決賽先於社團預賽。</p></div>`;
+    <p class="small muted" style="margin:6px 0 0">${todayIdx(s) >= 2 ? '大專團體決賽先於社團預賽。' : '個人賽先於團體賽。'}</p></div>`;
 }
 /** 裁判分頁：接下來 N 場會叫到哪些場次（這些場次的選手列在暫不可擔任） */
 function queueNote(s) {
@@ -764,14 +765,7 @@ function drawModal() {
   }
   if (modal.kind === 'tierules') {
     host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(560px,100%)"><div class="row"><h2>團體賽預賽互咬規則</h2><span class="spacer"></span><button class="btn ghost sm" data-close aria-label="關閉" title="關閉">${icon('close')}</button></div>
-      <ol style="padding-left:22px;line-height:1.8;margin:8px 0">
-        <li><b>勝場數</b>多者名次在前。</li>
-        <li>勝場相同的隊伍，<b>只看他們彼此之間的比賽</b>，依序比：點數勝率（勝點／敗點）、局數勝率（勝局／敗局）、分數勝率（得分／失分）。</li>
-        <li>比出一部分高低後，仍然相同的隊伍重新從第 2 步比起，同樣只看他們彼此之間的比賽。</li>
-        <li>只剩<b>兩隊</b>相同時，看兩隊之間的勝負。</li>
-        <li>全部都相同，由<b>裁判長抽籤</b>決定。</li>
-      </ol>
-      <div class="tiebox"><b>例：三隊各 1 勝 1 敗</b><br>A 3:0 勝 B、B 3:1 勝 C、C 3:2 勝 A。<br>點數：A 5:3、C 4:5、B 3:4，勝率 A &gt; C &gt; B，名次為 A、C、B。</div>
+      ${tieRulesHtml()}
       <p class="small muted" style="margin-top:10px">棄權：整場棄權算 3:0、每點 3:0、每局 11:0。</p>
       <p><a href="https://docs.google.com/presentation/d/1aShjDmIyPohnXjChnB2U_LsyDY85MJUb/edit?usp=sharing&amp;ouid=101657985704309911789&amp;rtpof=true&amp;sd=true" target="_blank" rel="noopener">開啟互咬計算簡報</a></p></div></div>`;
     return;
@@ -812,6 +806,8 @@ function syncHistory() {
 // 各項目籤表（和即時賽程同步），點場次可以看、改比分。不顯示桌次與排點。
 let recEv = null;
 let recZoom = 1;
+/** 團體賽決賽是否已開打（有任一場決賽派桌開始） */
+const finalStarted = e => !!e && e.team && e.matches.some(m => m.stage === 'F' && (m.rec.start || m.status === 'playing' || m.status === 'reported' || m.status === 'done'));
 function viewRec(s) {
   if (!recEv || !D.events.some(e => e.name === recEv)) recEv = D.events.length ? byPill(D.events)[0].name : null;
   const e = D.events.find(x => x.name === recEv);
@@ -819,10 +815,12 @@ function viewRec(s) {
   const mark = m => (m.status === 'reported' ? 'rep' : m.status === 'playing' ? 'live' : '');
   const ko = e ? (e.team ? e.matches.filter(m => m.stage === 'F') : e.matches) : [];
   const t = e ? bracketSvg(ko, e.team, { pos: true, noTables: true }) : { svg: '' };
+  // 團體決賽開打後，決賽籤表排到預賽上面
+  const recPre = e && e.team ? `<h3 class="rech">預賽</h3>${groupTables(e, shown, { mark })}` : '';
+  const recTree = t.svg ? `<div class="row" style="margin-top:10px">${e.team ? '<h3 class="rech" style="margin:0">決賽</h3>' : ''}<span class="spacer"></span><button class="btn ghost sm" data-reczoom="-1" aria-label="縮小" title="縮小">${icon('zoomOut')}</button><button class="btn ghost sm" data-reczoom="1" aria-label="放大" title="放大">${icon('zoomIn')}</button></div><div class="treebox rectree">${t.svg.replace(/width="[\d.]+" height="[\d.]+"/, `width="${Math.round(t.width * recZoom)}" height="${Math.round(t.height * recZoom)}"`)}</div>` : '';
   return e ? `<div class="recwrap"><div class="pills" style="margin-bottom:10px">${byPill(D.events).map(x => `<button class="${x.name === recEv ? 'on' : ''}" data-recev="${x.name}">${x.name}</button>`).join('')}</div>
       ${e.team ? '<div class="legend" style="margin:0 0 8px"><span><span class="lg live"></span>進行中</span><span><span class="lg rep"></span>已打完、裁判尚未按結束</span></div>' : ''}
-      ${e.team ? `<h3 class="rech">預賽</h3>${groupTables(e, shown, { mark })}` : ''}
-      ${t.svg ? `<div class="row" style="margin-top:10px">${e.team ? '<h3 class="rech" style="margin:0">決賽</h3>' : ''}<span class="spacer"></span><button class="btn ghost sm" data-reczoom="-1" aria-label="縮小" title="縮小">${icon('zoomOut')}</button><button class="btn ghost sm" data-reczoom="1" aria-label="放大" title="放大">${icon('zoomIn')}</button></div><div class="treebox rectree">${t.svg.replace(/width="[\d.]+" height="[\d.]+"/, `width="${Math.round(t.width * recZoom)}" height="${Math.round(t.height * recZoom)}"`)}</div>` : ''}</div>` : '<div class="panel"><p class="muted">尚未匯入籤表。</p></div>';
+      ${finalStarted(e) ? recTree + recPre : recPre + recTree}</div>` : '<div class="panel"><p class="muted">尚未匯入籤表。</p></div>';
 }
 
 // ---------------- 場控提醒 ----------------
@@ -1010,6 +1008,8 @@ function viewDraw(s) {
     const c = Number((se.finalPos || {})[g.letter + '冠']);
     return c ? (c <= half ? '下半區' : '上半區') : '';
   };
+  // 決賽開打後鎖定分組冠亞與籤號，避免不小心改到
+  const lock = finalStarted(e), dis = lock ? 'disabled' : '';
   const cell = (g, k) => {
     const rk = k === '冠' ? 'c' : 'r';
     const sug = g.table.all ? g.table.rows[k === '冠' ? 0 : 1] : null;
@@ -1017,24 +1017,25 @@ function viewDraw(s) {
     const err = check(g, k);
     const roll = (se.roll || {})[g.letter + k] || '';
     const cls = k === '冠' ? 'gc' : 'gr';
-    return `<td class="${cls} first"><select data-rank="${g.letter}|${rk}"><option value=""></option>${g.teams.map(t => `<option ${cur === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+    return `<td class="${cls} first" data-l="${k}軍隊伍"><select data-rank="${g.letter}|${rk}" ${dis}><option value=""></option>${g.teams.map(t => `<option ${cur === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
         ${!cur && sug ? `<div class="small muted">名次試算：${esc(sug.team)}${sug.lot ? '（需由裁判長抽籤）' : ''}</div>` : ''}</td>
-      <td class="${cls}"><div class="seg">${['到', '代抽', '未到'].map(x => `<button class="${roll === x ? 'on' : ''}${x === '未到' ? ' no' : ''}" data-rollset="${g.letter + k}|${x}">${x}</button>`).join('')}</div></td>
-      <td class="${cls}"><input type="text" inputmode="numeric" style="width:56px" data-fpos="${g.letter + k}" value="${(se.finalPos || {})[g.letter + k] || ''}">
+      <td class="${cls}" data-l="點名"><div class="seg">${['到', '代抽', '未到'].map(x => `<button class="${roll === x ? 'on' : ''}${x === '未到' ? ' no' : ''}" data-rollset="${g.letter + k}|${x}" ${dis}>${x}</button>`).join('')}</div></td>
+      <td class="${cls}" data-l="籤號"><input type="text" inputmode="numeric" style="width:56px" data-fpos="${g.letter + k}" ${dis} value="${(se.finalPos || {})[g.letter + k] || ''}">
         ${err ? `<div class="small" style="color:var(--red)">${err}</div>` : k === '亞' && hint(g) && !(se.finalPos || {})[g.letter + k] ? `<div class="small muted">應抽${hint(g)}</div>` : ''}</td>`;
   };
   const allDone = e.groups.every(g => g.table.all);
   const finals = e.matches.filter(m => m.stage === 'F' && m.roundIdx === 0);
   return `<div class="panel"><div class="row"><div class="pills">${teams.map(x => `<button class="${x.name === curEv ? 'on' : ''}" data-ev="${x.name}">${x.name}</button>`).join('')}</div>
       <span class="spacer"></span><button class="btn ghost sm" data-tierules>互咬規則</button></div>
+    ${lock ? `<div class="small muted" style="margin:8px 0">${icon('check')}決賽已開打，分組冠亞與籤號已鎖定</div>` : ''}
     <ul class="small" style="margin:6px 0 10px;padding-left:20px"><li>冠軍籤位：${marks.filter(x => x[1] === '冠').map(x => x[0]).join('、')}</li><li>亞軍籤位：${marks.filter(x => x[1] === '亞').map(x => x[0]).join('、')}</li><li>上半區：1 - ${half}、下半區：${half + 1} - ${e.final.size}</li></ul>
     <div style="overflow-x:auto"><table class="list drawt"><thead><tr><th rowspan="2">組別</th><th rowspan="2">預賽戰績</th><th colspan="3" class="gc first gtop">冠軍</th><th colspan="3" class="gr first gtop">亞軍</th></tr>
       <tr><th class="gc first">隊伍</th><th class="gc">點名</th><th class="gc">籤號</th><th class="gr first">隊伍</th><th class="gr">點名</th><th class="gr">籤號</th></tr></thead><tbody>
-    ${e.groups.map(g => `<tr><td><b>${g.letter}</b></td><td class="small">${g.table.rows.map(r => `<div>${r.rank}. ${esc(r.team)} ${r.w} 勝 ${r.l} 敗${g.table.all && r.lot ? ' <span style="color:var(--red)">需抽籤</span>' : ''}</div>`).join('')}
+    ${e.groups.map(g => `<tr><td class="dgl"><b>${g.letter}</b></td><td class="small dgr">${g.table.rows.map(r => `<div>${r.rank}. ${esc(r.team)} ${r.w} 勝 ${r.l} 敗${g.table.all && r.lot ? ' <span style="color:var(--red)">需抽籤</span>' : ''}</div>`).join('')}
       ${g.table.all ? tieNote(g) : ''}${g.table.all ? '' : '<div class="muted">預賽尚未全部確認</div>'}</td>${cell(g, '冠')}${cell(g, '亞')}</tr>`).join('')}
     </tbody></table></div></div>
     <div class="panel"><div class="row"><h2 style="margin:0">決賽籤表</h2><span class="spacer"></span>
-      ${se.finalPub ? `<span class="small muted">${fmtTime(se.finalPub)} 已公開到即時賽程</span><button class="btn ghost sm" data-fpub="0">取消公開</button>`
+      ${se.finalPub ? `<span class="small muted">${fmtTime(se.finalPub)} 已公開到即時賽程</span>${lock ? '' : '<button class="btn ghost sm" data-fpub="0">取消公開</button>'}`
         : `${drawDone(e, se) ? '' : '<span class="small muted">全部抽完後才能公開</span>'}<button class="btn sm" data-fpub="1" ${drawDone(e, se) ? '' : 'disabled'}>${icon('check')}確定並公開</button>`}</div>
     <div class="treebox" style="margin-top:10px">${bracketSvg(e.matches.filter(m => m.stage === 'F'), true, { pos: true }).svg}</div></div>
     <div class="panel"><h2>決賽第一輪賽程</h2><table class="list frt"><thead><tr><th>場次</th><th colspan="3">賽程</th></tr></thead><tbody>
@@ -1877,7 +1878,7 @@ document.addEventListener('click', async ev => {
   if ('bcmore' in d) { bcMore = !bcMore; render(); return; }
   if ('qopen' in d) { qOpen = !qOpen; render(); return; }
   if (d.reczoom) { recZoom = Math.min(1.6, Math.max(0.4, recZoom + 0.2 * Number(d.reczoom))); render(); return; }
-  if (d.goev) { curEv = d.goev; tab = 'ctrl'; render(); window.scrollTo(0, 0); return; }
+  if (d.goev) { curEv = d.goev; evPicked = true; tab = 'ctrl'; render(); window.scrollTo(0, 0); return; }
   if (d.parkdel) { update(st => { const p = { ...(st.parking || {}) }; delete p[d.parkdel]; st.parking = p; const r = { ...(st.receipt || {}) }; delete r[d.parkdel]; st.receipt = r; }); return; }
   if (d.rnote) { modal = { kind: 'rnote', unit: d.rnote }; drawModal(); return; }
   if ('rnoteOk' in d) { const v = $('#rnote-t').value.trim().slice(0, 200), u = modal.unit; modal = null; drawModal(); update(st => { st.receipt = { ...(st.receipt || {}) }; st.receipt[u] = { ...(st.receipt[u] || {}), note: v }; }); return; }
@@ -1893,10 +1894,10 @@ document.addEventListener('click', async ev => {
   }
   if (noticeClick(d)) return;
   if (['hnew', 'hsel', 'hcancel', 'hadd', 'hdel', 'hsave', 'hrevert'].some(k => k in d)) { histClick(d); return; }
-  if (d.gopub) { tab = 'draw'; curEv = d.gopub; render(); return; }
+  if (d.gopub) { tab = 'draw'; curEv = d.gopub; evPicked = true; render(); return; }
   if (d.tab) { tab = d.tab; render(); }
   else if (d.reftab) { refTab = d.reftab; render(); }
-  else if (d.ev) { curEv = d.ev; render(); }
+  else if (d.ev) { curEv = d.ev; evPicked = true; render(); }
   else if (d.lineup) openModal('lineup', d.lineup);
   else if (d.score) openModal('score', d.score);
   else if (d.mid && d.table) openModal('score', d.mid);
@@ -2104,7 +2105,7 @@ function watchAdd(key, text) {
   if (watchAcked()[key] || watchAlerts.some(x => x.key === key)) return;
   // 只記下來，不跳視窗：到「裁判」分頁的「異常變動」查看；裁判換人的另外跳提醒
   watchAlerts.unshift({ key, text, ts: Date.now() });
-  if (key.startsWith('r|')) refPop(null, key);
+  if (key.startsWith('r|')) refPop(null, key, text);
 }
 const GNAME = '一二三四五';
 const where = (m, k) => { const [p, gi] = k.split('|'); return `${m.ev} ${m.no}　${m.team && p !== '' ? `第${GNAME[p]}點 ` : ''}第${GNAME[gi]}局`; };
@@ -2117,28 +2118,31 @@ function watchPanel() {
 // 裁判相關的新事項（請求支援、接手請求、裁判更換、繞過流程換人）：每台大會台跳一次提醒，按叉叉關閉
 const RP_KEY = 'jdb-refpop-seen';
 const rpSeen = (() => { try { return new Set(JSON.parse(localStorage.getItem(RP_KEY) || '[]')); } catch (e) { return new Set(); } })();
-const rpExtra = new Set();
-function refPop(hands, extra) {
-  if (extra) rpExtra.add(extra);
+const rpExtra = new Map();
+const rpItems = new Map();
+function refPop(hands, extra, extraText) {
+  if (extra) rpExtra.set(extra, extraText || '裁判換人沒有經過接手同意');
   if (!D || !auth.isAdmin) return;
-  const keys = [];
-  swapList().forEach(x => { if (!x.sw.sent) keys.push(`s|${x.m.id}|${x.t}|${x.sw.ts}`); });
-  tkList().forEach(x => keys.push(`k|${x.m.id}|${x.t}|${x.q.ts}`));
-  (hands || handovers(getState())).forEach(x => keys.push(`h|${x.key}`));
-  rpExtra.forEach(k => keys.push(k));
-  const fresh = keys.filter(k => !rpSeen.has(k));
+  const items = [];
+  const who = n => (orgOf(getState(), n) === '香山' ? `（香山）${n}` : n);
+  swapList().forEach(x => { if (!x.sw.sent) items.push([`s|${x.m.id}|${x.t}|${x.sw.ts}`, `第 ${x.t} 桌 ${who(x.sw.by || '裁判')} 請求支援${x.sw.why ? `：${x.sw.why}` : ''}`]); });
+  tkList().forEach(x => items.push([`k|${x.m.id}|${x.t}|${x.q.ts}`, `第 ${x.t} 桌 ${who(x.q.by)} 請求接手`]));
+  (hands || handovers(getState())).forEach(x => items.push([`h|${x.key}`, `第 ${x.t} 桌裁判由 ${who(x.from)} 換成 ${who(x.to)}`]));
+  rpExtra.forEach((t, k) => items.push([k, t]));
+  items.filter(([k]) => !rpSeen.has(k)).forEach(([k, t]) => rpItems.set(k, t));
   let host = document.getElementById('rpop');
   if (!host) { host = document.createElement('div'); host.id = 'rpop'; document.body.append(host); }
-  if (!fresh.length) return;
-  if (host.innerHTML) { host.dataset.keys = [...new Set([...(host.dataset.keys || '').split('\n').filter(Boolean), ...fresh])].join('\n'); return; }
-  host.dataset.keys = fresh.join('\n');
-  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,100%)"><div class="row"><h2 style="margin:0">${icon('bell')} 裁判</h2><span class="spacer"></span><button class="btn ghost sm" data-rpclose aria-label="關閉">${icon('close')}</button></div>
-    <p style="margin:12px 0 4px;font-size:17px">請去「裁判」分頁確認</p></div></div>`;
-  host.querySelector('[data-rpclose]').onclick = () => {
-    (host.dataset.keys || '').split('\n').filter(Boolean).forEach(k => rpSeen.add(k));
+  if (!rpItems.size) { host.innerHTML = ''; return; }
+  host.innerHTML = `<div class="modal-bg" data-rpbg><div class="modal" style="width:min(460px,100%)"><div class="row"><h2 style="margin:0">${icon('bell')} 請去「裁判」分頁確認</h2><span class="spacer"></span><button class="btn ghost sm" data-rpclose aria-label="關閉">${icon('close')}</button></div>
+    ${[...rpItems.values()].map(t => `<p style="margin:10px 0 0;font-size:16px">${esc(t)}</p>`).join('')}</div></div>`;
+  const close = () => {
+    rpItems.forEach((t, k) => rpSeen.add(k));
     try { localStorage.setItem(RP_KEY, JSON.stringify([...rpSeen].slice(-300))); } catch (e) { /* 無法記住時下次還會跳 */ }
-    host.innerHTML = ''; host.dataset.keys = '';
+    rpItems.clear(); host.innerHTML = '';
   };
+  host.querySelector('[data-rpclose]').onclick = close;
+  // 點空白處也關閉
+  host.querySelector('[data-rpbg]').onclick = ev => { if (ev.target === ev.currentTarget) close(); };
 }
 function watchCheck() {
   if (!auth.isAdmin) return;

@@ -760,3 +760,15 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .svrow select { width: 100%; font-size: 15px; padding: 6px 4px; }
 .opplist { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .opplist span { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; text-align: center; background: #fff; }
+/* 決賽抽籤：平板直向與手機改成每組一張卡片，字不會被擠成一直條 */
+@media (max-width: 900px) {
+  table.drawt, table.drawt tbody { display: block; }
+  table.drawt thead { display: none; }
+  table.drawt tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  table.drawt td { display: block; border: 0 !important; padding: 4px 6px !important; }
+  table.drawt td.dgl, table.drawt td.dgr { grid-column: 1 / -1; }
+  table.drawt td.dgl { font-size: 18px; }
+  table.drawt td[data-l]::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  table.drawt td.first { grid-column: 1 / -1; border-radius: 6px; margin-top: 4px; }
+  table.drawt select { width: 100%; }
+}
