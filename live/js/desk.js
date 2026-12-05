@@ -1,5 +1,5 @@
 // 大會台
-import { derive, isTeam, matchTitle, POINTS, callText, recallText, absences, fmtTime, parseTables, sideText, gameInvalid, EVENT_ORDER, EVENT_FULL, emptyState, podium, ANN_ORDER, ANN_NAME, dayLabel, callQueue, queueRuns } from './model.js';
+import { derive, isTeam, matchTitle, POINTS, callText, recallText, absences, fmtTime, parseTables, sideText, gameInvalid, gameWinner, EVENT_ORDER, EVENT_FULL, emptyState, podium, ANN_ORDER, ANN_NAME, dayLabel, callQueue, queueRuns } from './model.js';
 import { getState, subscribe, update, updateMatch, replaceState, auth, onAuth, onOnline, LOCAL, saveHistory, loadHistory, writePaths, readPath, teamKey, mailKey, parseMails, ownerUpdates, setRefCode, matchUpdatedAt } from './store.js';
 import { histKey, entryFromState, mergeHistory, HISTORY } from './history.js';
 import { esc, $, $$, icon, toast, chip, deskBoard, header, names, shortEv, lineName, groupTables, callList, refLogHtml, whenFree } from './ui.js';
@@ -2054,6 +2054,7 @@ const bgRender = whenFree(() => render());
 // 可能是有人繞過畫面直接寫資料庫，也可能是手機在輸入中途斷線，請到該桌確認。
 const WATCH_ACK = 'jdb-watch-ack';
 let watchPrev = null, watchAlerts = [];
+const gameSince = new Map();
 const watchPend = [];
 const objOf = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return {}; } } return v && typeof v === 'object' ? v : {}; };
 const gameStr = g => (Array.isArray(g) ? `${g[0] ?? ''}:${g[1] ?? ''}` : '');
@@ -2088,10 +2089,16 @@ function watchCheck() {
     });
     if (!c.hasG) return; // 整場紀錄被大會台清除
     Object.entries(p.games).forEach(([k, v]) => {
-      const nv = c.games[k];
-      if (!/^\d+:\d+$/.test(v) || nv === undefined || nv === v) return;
+      const nv = c.games[k], key = `${id}|${k}`, since = gameSince.get(key) || 0;
+      if (nv === undefined || nv === v) return;
+      gameSince.set(key, Date.now());
+      // 只算「已經是完整一局、而且停了 30 秒以上」的比分被改；逐字輸入（2:1 → 2:11、14:1 → 14:12）不算
+      const [a, b] = v.split(':');
+      if (!/^\d+:\d+$/.test(v) || !gameWinner([a, b]) || Date.now() - since < 30000) return;
       if (!watchPend.some(x => x.id === id && x.k === k)) watchPend.push({ id, k, from: v, ts: Date.now() });
     });
+    // 新出現的局也記下時間（例如先打 11:1 再改成 11:13）
+    Object.entries(c.games).forEach(([k, nv]) => { if (p.games[k] === undefined && nv) gameSince.set(`${id}|${k}`, Date.now()); });
   });
   watchPrev = cur;
   watchPendCheck();
