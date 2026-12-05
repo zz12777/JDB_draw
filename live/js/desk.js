@@ -851,8 +851,8 @@ function lineupMissing(s, x) {
   const codes = EV_IN_TEXT.filter(([w]) => x.text.includes(w)).map(([, c]) => c);
   const name = Object.fromEntries(EV_IN_TEXT.map(([w, c]) => [c, w]));
   const parts = codes.map(c => [c, missingLineup(s, c)]).filter(([, m]) => m.length);
-  return parts.length ? parts.map(([c, m]) => `<div class="small" style="margin-top:4px"><b>${name[c]}</b>尚未領點單：${m.map(r => `${esc(r.label)}${r.note ? `（${esc(r.note)}）` : ''}`).join('、')}</div>`).join('')
-    : '<div class="small" style="margin-top:4px">簽到處顯示各隊都已領點單。</div>';
+  return parts.length ? parts.map(([c, m]) => `<div class="small" style="margin-top:4px"><b>${name[c]}</b>　尚未簽到：${m.map(r => `${esc(r.label)}${r.note ? `（${esc(r.note)}）` : ''}`).join('、')}</div>`).join('')
+    : '<div class="small" style="margin-top:4px">各隊都已簽到。</div>';
 }
 /** 時間到 30 分鐘內、還沒按已處理的提醒 */
 function dueNotices(s) {
@@ -891,16 +891,16 @@ function viewNotice(s) {
     nday = days.includes(today + 1) ? today + 1 : (days[0] || 1);
   }
   const secs = checkinSections(s), ci = s.checkin || {};
-  const all = secs.flatMap(x => x.rows), ok = all.filter(r => ci[r.key] && ci[r.key].ok).length;
-  const miss = missingLineup(s);
+  const all = secs.flatMap(x => x.rows);
   const notes = all.filter(r => ci[r.key] && ci[r.key].note);
   const n = s.notices || {};
   const changed = (n.del || []).length || Object.keys(n.edit || {}).length;
   const rows = list.filter(x => x.d === nday);
+  // 第一天只列大專男女團，第二天只列社會組
+  const dayTeam = code => (Number(nday) >= 2 ? code === '社團' : code !== '社團');
   return `<div class="panel"><div class="row"><h2 style="margin:0">簽到與點單</h2><span class="spacer"></span>
       <a class="btn ghost sm" href="checkin.html${location.search}" target="_blank">開啟簽到處頁面</a></div>
-    ${secs.length ? `<p class="small">已簽到 <b>${ok}</b> / ${all.length}；有團體賽還沒領點單 <b>${miss.length}</b> 隊。</p>
-      ${secs.filter(x => x.team).map(x => { const m = missingLineup(s, x.code); return m.length ? `<p class="small muted" style="margin:2px 0"><b>${esc(x.title.replace(/\s*\d+[組隊]$/, ''))}</b>尚未領點單：${m.map(r => esc(r.label)).join('、')}</p>` : ''; }).join('')}
+    ${secs.length ? `${secs.filter(x => x.team && dayTeam(x.code)).map(x => { const m = missingLineup(s, x.code); return m.length ? `<p class="small muted" style="margin:2px 0"><b>${esc(x.title.replace(/\s*\d+[組隊]$/, ''))}</b>　尚未簽到：${m.map(r => esc(r.label)).join('、')}</p>` : ''; }).join('')}
       ${notes.length ? `<div class="small"><b>簽到處備註</b><ul style="margin:4px 0 0;padding-left:18px">${notes.map(r => `<li>${esc(r.label)}：${esc(ci[r.key].note)}</li>`).join('')}</ul></div>` : ''}`
       : '<p class="small muted">匯入籤表後才會有簽到名單。</p>'}</div>
     <div class="panel"><div class="row"><h2 style="margin:0">大會注意事項</h2><span class="spacer"></span>
@@ -1945,7 +1945,10 @@ document.addEventListener('click', async ev => {
   }
   else if (d.luunlock) {
     const i = d.luunlock.lastIndexOf('|'), mid = d.luunlock.slice(0, i), k = d.luunlock.slice(i + 1), m = D.byId.get(mid), S = k === 'a' ? m.A : m.B;
-    if (draftLu(getState(), m, k) && !confirm(`${S.name} 正在線上編輯點單，確定由大會代填？`)) return;
+    const dr = draftLu(getState(), m, k);
+    if (dr && !confirm(`${S.name} 正在線上編輯點單，確定由大會代填？`)) return;
+    // 帶入隊伍原本的選擇（例如退回後），大會接著改
+    if (dr && Array.isArray(dr.lu) && !draft[k] && !(m.rec.lineup && m.rec.lineup[k])) draft[k] = JSON.parse(JSON.stringify(dr.lu));
     luUnlock[d.luunlock] = true; drawModal();
   }
   else if (d.lulog) { luLogOpen[d.lulog] = !luLogOpen[d.lulog]; drawModal(); }
