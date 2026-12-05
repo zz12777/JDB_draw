@@ -665,7 +665,7 @@ function scoreModal(m) {
 function svText(sv, an, bn) {
   if (!sv || typeof sv !== 'object') return '';
   const nmOf = k => esc(String((k === 'a' ? an : bn) || '').split(/\s/).pop());
-  const t = [sv.s ? `先發球 ${nmOf(sv.s)}` : '', sv.ta || sv.tb ? `暫停 ${[sv.ta ? `${nmOf('a')}${sv.ta > 1 ? ` ${fmtTime(sv.ta)}` : ''}` : '', sv.tb ? `${nmOf('b')}${sv.tb > 1 ? ` ${fmtTime(sv.tb)}` : ''}` : ''].filter(Boolean).join('、')}` : ''].filter(Boolean);
+  const t = [sv.s ? `先發球 ${nmOf(sv.s)}` : '', sv.sp ? `先發 ${esc(sv.sp)}` : '', sv.rp ? `先接 ${esc(sv.rp)}` : '', sv.ta || sv.tb ? `暫停 ${[sv.ta ? `${nmOf('a')}${sv.ta > 1 ? ` ${fmtTime(sv.ta)}` : ''}` : '', sv.tb ? `${nmOf('b')}${sv.tb > 1 ? ` ${fmtTime(sv.tb)}` : ''}` : ''].filter(Boolean).join('、')}` : ''].filter(Boolean);
   return t.length ? `<span class="muted">${t.join('　')}</span>　` : '';
 }
 function refreshScore() {

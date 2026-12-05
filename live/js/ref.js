@@ -142,7 +142,12 @@ function viewMatch() {
     <div class="row"><h2 style="margin:0">${m.team ? `第${'一二三四五'[point]}點` : '各局比分'}</h2><span class="spacer"></span>${m.team ? '<button class="btn ghost sm" data-points>選擇其他點</button>' : ''}</div>
     <div class="gamerow small muted" style="margin-top:8px"><span></span><span class="gname" data-gn="a">${two(pa)}</span><span class="gname" data-gn="b">${two(pb)}</span><span></span></div>
     ${(() => { const sv = (m.team ? ((m.rec.pts || [])[point] || {}).sv : m.rec.sv) || {}; const ck = (k, sd, on) => `<label class="ckc"><input type="checkbox" data-${k}="${sd}" ${on ? 'checked' : ''}>${k === 'to' ? `<span class="small muted" data-tot="${sd}">${on > 1 ? fmtTime(on) : ''}</span>` : ''}</label>`;
+      // 雙打：發球方選誰先發、接球方選誰先接
+      const dbl = m.team ? POINTS[point].dbl : /雙/.test(m.ev);
+      const pl = sd => { const v = m.team ? (lu[sd] || [])[point] : ((sd === 'a' ? m.A : m.B) || {}).name; return (Array.isArray(v) ? v : String(v || '').split(/\s*[\/／、]\s*/)).filter(Boolean); };
+      const sel = sd => { const srv = sv.s === sd, cur = srv ? sv.sp : sv.rp; return `<select data-svp="${sd}" ${sv.s ? '' : 'disabled'}><option value="">${!sv.s ? '先勾先發球' : srv ? '誰先發' : '誰先接'}</option>${pl(sd).map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`; };
       return `<div class="gamerow svrow"><span class="small">先發球</span>${ck('sv', 'a', sv.s === 'a')}${ck('sv', 'b', sv.s === 'b')}<span></span></div>
+    ${dbl ? `<div class="gamerow svrow"><span class="small">雙打</span>${sel('a')}${sel('b')}<span></span></div>` : ''}
     <div class="gamerow svrow"><span class="small">暫停</span>${ck('to', 'a', sv.ta)}${ck('to', 'b', sv.tb)}<span></span></div>`; })()}
     ${[0, 1, 2, 3, 4].map(gi => `<div class="gamerow"><span class="small">第${'一二三四五'[gi]}局</span>
       <input type="text" inputmode="numeric" maxlength="2" data-g="${gi}|0" value="${esc((games[gi] || [])[0] ?? '')}">
@@ -319,7 +324,7 @@ document.addEventListener('click', ev => {
 });
 // 先發球、暫停：打勾記錄（先發球只能選一邊）
 document.addEventListener('change', ev => {
-  const t = ev.target; if (!(t.dataset.sv || t.dataset.to)) return;
+  const t = ev.target; if (!(t.dataset.sv || t.dataset.to || t.dataset.svp)) return;
   const x = curX(); if (!x) return;
   const m = x.m, pi = point;
   if (otherRef(m)) { render(); toast(`本桌已由 ${otherRef(m)} 記錄`); return; }
@@ -331,10 +336,12 @@ document.addEventListener('change', ev => {
     let o;
     if (m.team) { r.pts = r.pts || []; o = r.pts[pi] = r.pts[pi] || {}; if (!o.table) o.table = table; } else o = r;
     const sv = { ...(o.sv || {}) };
-    if (t.dataset.sv) { if (t.checked) sv.s = t.dataset.sv; else delete sv.s; }
+    if (t.dataset.svp) { const k = t.dataset.svp === sv.s ? 'sp' : 'rp'; if (t.value) sv[k] = t.value; else delete sv[k]; }
+    else if (t.dataset.sv) { if (t.checked) sv.s = t.dataset.sv; else delete sv.s; delete sv.sp; delete sv.rp; }
     else { const k = t.dataset.to === 'a' ? 'ta' : 'tb'; if (t.checked) sv[k] = Date.now(); else delete sv[k]; }
     o.sv = sv;
   });
+  if (t.dataset.sv) setTimeout(render); // 雙打的先發、先接選單跟著換邊
 });
 document.addEventListener('input', ev => {
   const t = ev.target; if (!t.dataset.g) return;
