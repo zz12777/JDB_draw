@@ -559,7 +559,10 @@ table.restt td:last-child { white-space: nowrap; }
 .xsbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; background: #ecfdf3; border: 1px solid #a7e3bd; color: #14532d; border-radius: 8px; padding: 6px 10px; margin: 0 0 10px; font-size: 14px; }
 .rcell.xs { border-color: #a7e3bd; background: #f3fcf6; }
 .rcell .xst { font-size: 11px; font-weight: 700; color: #15803d; margin-left: 4px; vertical-align: 3px; }
-.round.folded { flex: 0 0 160px; }
+.round.folded { flex: 0 0 auto; }
+.rfold { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #f3f6fb); color: var(--muted); padding: 6px 8px; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+.rfold b { color: var(--blue); font-size: 14px; }
+.rfold:hover { border-color: var(--blue); }
 .round.folded h3 { flex-wrap: wrap; }
 .rare td { font-size: 13px; vertical-align: top; }
 .rare .rk2 { color: var(--red); }

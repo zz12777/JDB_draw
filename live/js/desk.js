@@ -100,7 +100,9 @@ function viewCtrl(s) {
         // 整輪都完賽：收起來，只留標題，需要時再展開
         const allDone = r.matches.length && r.matches.every(m => m.status === 'done');
         const k = `${e.name}|${r.key}`, open = !allDone || roundOpen.has(k);
-        return `<div class="round ${open ? '' : 'folded'}"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
+        // 收起時縮到最窄：只留輪次與場數，點了展開
+        if (!open) return `<div class="round folded"><button class="rfold" data-round="${esc(k)}" title="展開已完賽"><b>${esc(r.label)}</b><span>${r.matches.length}/${r.matches.length}</span>${icon('chevdown')}</button></div>`;
+        return `<div class="round"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
           ${allDone ? `<button class="btn ghost sm" data-round="${esc(k)}" style="margin-bottom:8px">${open ? '收起已完賽' : '已完賽，展開'}</button>` : ''}
           ${open ? r.matches.map(card).join('') : ''}</div>`;
       }).join('')}</div>
