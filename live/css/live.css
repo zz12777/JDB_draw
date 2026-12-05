@@ -225,6 +225,7 @@ svg.tree .no { cursor: pointer; text-decoration: underline; }
 [data-mid].click { cursor: pointer; }
 select.bad, input.bad { border-color: var(--red) !important; background: var(--red-soft) !important; }
 .tchip { background: var(--blue); color: #fff; border-radius: 999px; padding: 0 8px; font-size: 12px; }
+.tchip.away { background: var(--yellow); color: var(--ink); }
 .tcell.ptsel { height: auto; min-height: 48px; font-size: 14px; }
 .tcell.ptsel.fin { background: var(--yellow-soft); border-color: var(--yellow); }
 table.grp { table-layout: fixed; }

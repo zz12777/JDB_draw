@@ -133,7 +133,7 @@ function viewMatch() {
     return `${askPanel}${head}<div class="panel"><h2>請選擇要記錄的點</h2>
       ${POINTS.map((p, i) => { const r = m.result.pts[i]; const pt = (m.rec.pts || [])[i] || {};
         return `<button class="tcell ptsel ${r.winner ? 'fin' : def === i ? 'busy' : ''}" style="margin-bottom:6px" data-point="${i}"><span class="t">${i + 1}</span>
-          <span class="who">第${'一二三四五'[i]}點${pt.table ? ` <span class="tchip">第 ${pt.table} 桌</span>` : ''}<br>${esc(lineName(lu.a, i))} vs ${esc(lineName(lu.b, i))}</span>
+          <span class="who">第${'一二三四五'[i]}點${pt.table ? ` <span class="tchip ${Number(pt.table) !== Number(table) && !r.winner ? 'away' : ''}">第 ${pt.table} 桌${Number(pt.table) !== Number(table) && !r.winner ? '比賽中' : ''}</span>` : ''}<br>${esc(lineName(lu.a, i))} vs ${esc(lineName(lu.b, i))}</span>
           <span class="mins"><span class="big">${r.a}:${r.b}</span></span></button>`; }).join('')}</div>${absentPanel(null)}${swapPanel}`;
   }
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
@@ -220,7 +220,8 @@ function refresh() {
   if (tot) tot.textContent = `${m.score[0]} : ${m.score[1]}`;
   // 分出勝負不自動跳轉：按鈕改成「本場結束，勝方簽名」，由裁判確認後再按
   const db = $('#donebtn'); if (db) { const t = doneText(m); db.style.display = t ? '' : 'none'; db.querySelector('span').textContent = t; }
-  if (m.team && point == null) return;
+  // 選點畫面：其他桌（拆桌）開始記錄或比分更新時重畫，才看得到哪一點在別桌打
+  if (m.team && point == null) { const ae = document.activeElement; if (!(ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName))) setTimeout(render, 0); return; }
   const games = m.team ? (((m.rec.pts || [])[point] || {}).g || []) : (m.rec.g || []);
   [0, 1, 2, 3, 4].forEach(gi => {
     const ok = $(`[data-ok="${gi}"]`); if (!ok) return;
@@ -307,7 +308,12 @@ document.addEventListener('click', ev => {
     writePaths({ [`sign/${m.id.replace(/[.#$\[\]\/]/g, '_')}`]: rec }).then(() => finishMatch(x)).catch(err => { t.disabled = false; toast(`簽名沒有存到：${err.message || err}`); });
   }
   else if ('points' in d) { point = null; render(); }
-  else if (d.point) { point = Number(d.point); render(); }
+  else if (d.point) {
+    // 這一點已經在別桌打（拆桌）：先確認，避免兩桌記同一點
+    const x = curX(), pt = x && ((x.m.rec.pts || [])[Number(d.point)] || {});
+    if (pt && pt.table && Number(pt.table) !== Number(table) && !x.m.result.pts[Number(d.point)].winner && !confirm(`第${'一二三四五'[Number(d.point)]}點正在第 ${pt.table} 桌比賽，確定要在本桌記錄？`)) return;
+    point = Number(d.point); render();
+  }
   else if (d.absent) {
     const x = curX(); if (!x) return;
     const [kind, key] = d.absent.split('|');
