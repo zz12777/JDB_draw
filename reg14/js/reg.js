@@ -1,5 +1,5 @@
 // 參賽者系統原型：報名者頁面，分頁【賽務資訊】【報名】【紀錄】【Q&A】；手機分頁在下方，電腦用選單
-import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, feeOf, payState, paidSum, leadOf, batchRegs, mine, entryName, nameWidth, fmtMoney, fmtTime, fmtDT, norm, uid } from './model.js';
+import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, feeOf, payState, paidSum, leadOf, batchRegs, mine, entryName, nameWidth, fmtMoney, fmtTime, fmtDT, norm, uid, splitNames, splitPairs } from './model.js';
 import { getState, update, subscribe, resetDemo } from './store.js';
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
@@ -14,6 +14,7 @@ let edit = null;    // 修改名單的內容
 let menuOpen = false;
 const open = new Set();   // 紀錄：展開「共同管理與修改紀錄」
 const showEnt = new Set(); // 紀錄：展開「報名內容」
+const pasteOpen = new Map(); // 貼上名單：key（隊伍 id 或 ev:項目）→ 貼上的文字
 const payOpen = new Set(); // 已回報後再回報一筆
 let qaQ = '';
 const qaShow = new Set();
@@ -147,6 +148,33 @@ const blankInd = ev => ({ id: uid(), ev, players: KIND[ev] === 'double' ? ['', '
 /** 一個組別的空白名單：社會組直接給一隊，大專組各項目先收合 */
 const blankGroup = (g, unit) => ({ group: g, unit: unit || '', entries: g === 'S' ? [blankTeam('社團')] : [] });
 
+const PASTE_PH = { team: '王小明 李大華 陳一', single: '王小明 李大華 陳一', double: '王小明 李大華、陳一 林二' };
+const pasteBtn = k => `<button class="btn ghost sm px" data-paste="${esc(k)}" aria-pressed="${pasteOpen.has(k)}" aria-label="貼上名單" title="貼上名單">${icon('paste')}</button>`;
+const pasteBox = (k, kind) => (pasteOpen.has(k) ? `<div class="pastebox"><textarea data-ptext="${esc(k)}" rows="2" placeholder="${PASTE_PH[kind]}">${esc(pasteOpen.get(k))}</textarea><button class="btn sm" data-parse="${esc(k)}">解析</button></div>` : '');
+/** 貼上的名單填進表單：團體賽填隊員；個人賽每人（每組）一筆，取代空白的列 */
+function parsePaste(g, k) {
+  const text = pasteOpen.get(k) || '', s = getState().settings;
+  if (!k.startsWith('ev:')) {
+    const e = g.entries.find(x => x.id === k); if (!e) return;
+    const names = splitNames(text), max = s.events[e.ev].max || 9;
+    if (!names.length) { toast('沒有讀到姓名'); return; }
+    if (names.length > max) { toast(`隊員最多 ${max} 人，貼上的有 ${names.length} 人`); return; }
+    e.members = names.concat(names.length < max ? [''] : []);
+    if (e.captain && !names.includes(e.captain)) e.captain = '';
+    pasteOpen.delete(k); toast(`解析出 ${names.length} 位隊員`); return;
+  }
+  const ev = k.slice(3), dbl = KIND[ev] === 'double', c = s.events[ev];
+  const rows = dbl ? splitPairs(text) : splitNames(text).map(n => [n]);
+  if (!rows.length) { toast('沒有讀到姓名'); return; }
+  const keep = g.entries.filter(e => e.ev !== ev || e.players.some(Boolean));
+  const have = keep.filter(e => e.ev === ev).length, max = c.perUnit || 99;
+  if (have + rows.length > max) { toast(`${ev}每單位最多 ${max} ${UNIT_WORD[KIND[ev]]}`); return; }
+  g.entries = keep.concat(rows.map(r => ({ ...blankInd(ev), players: dbl ? [r[0] || '', r.slice(1).join(' ')] : [r[0]] })));
+  const bad = dbl ? rows.filter(r => r.length !== 2).length : 0;
+  pasteOpen.delete(k);
+  toast(bad ? `解析出 ${rows.length} 組，其中 ${bad} 組不是兩人，請修改` : `解析出 ${rows.length} ${UNIT_WORD[KIND[ev]]}`);
+}
+
 function groupForm(st, d, r) {
   const s = st.settings;
   const tag = e => { const o = r && r.entries.find(x => x.id === e.id); if (!o) return ''; const k = stOf(st, o); return k === 'wait' ? `<span class="st wait">${isCapped(st, o) ? '備取' : '候補'}第 ${waitRank(st, o)} 位</span>` : k === 'unpaid' ? '<span class="st unpaid">待匯款</span>' : '<span class="st ok">正取</span>'; };
@@ -154,7 +182,7 @@ function groupForm(st, d, r) {
     const c = s.events[e.ev], mem = e.members.length ? e.members : [''];
     return `<div class="ebox" data-eid="${e.id}"><div class="row">${tag(e)}<span class="spacer"></span><button class="btn ghost sm danger px" data-del-entry="${e.id}" aria-label="移除" title="移除">${icon('trash')}</button></div>
       <div class="grid4"><label><span>隊名${REQ}</span><input data-f="name" value="${esc(e.name)}" placeholder="${d.group === 'S' ? `${c.nameMax || 6} 字以內` : `${esc(d.unit || '陽明交大')}A`}"></label><label>教練<input data-f="coach" value="${esc(e.coach)}"></label><label>領隊<input data-f="leader" value="${esc(e.leader)}"></label><label>隊長<input data-f="captain" value="${esc(e.captain)}"></label></div>
-      <div class="small muted" style="margin-top:4px">隊員${REQ}</div>
+      <div class="small muted row" style="margin-top:4px;gap:6px">隊員${REQ}${pasteBtn(e.id)}</div>${pasteBox(e.id, 'team')}
       <div class="mems">${mem.map((m, i) => `<input data-f="m${i}" value="${esc(m)}" placeholder="隊員 ${i + 1}">`).join('')}${mem.length < c.max ? `<button class="btn ghost sm addone" data-add-mem="${e.id}" title="再加一位">${icon('plus')}</button>` : ''}</div></div>`;
   };
   const indRow = (e, k) => `<div class="ebox row" data-eid="${e.id}">${e.players.map((p, i) => `<input data-f="p${i}" value="${esc(p)}" placeholder="${e.players.length > 1 ? `選手 ${i + 1}` : '選手姓名'}" style="width:130px">`).join(e.players.length > 1 ? '<span class="muted">/</span>' : '')}${tag(e)}<span class="spacer"></span><button class="btn ghost sm danger px" data-del-entry="${e.id}" aria-label="移除" title="移除">${icon('trash')}</button></div>`;
@@ -167,8 +195,8 @@ function groupForm(st, d, r) {
     const c = s.events[ev], list = d.entries.filter(e => e.ev === ev), q = quotaOf(st, ev), team = KIND[ev] === 'team', u = UNIT_WORD[KIND[ev]];
     const max = team ? 99 : c.perUnit || 99;
     if (!list.length) return `<div class="evcard shut"><button class="evh" data-add-entry="${ev}"><b>${ev}</b>${q.full ? '<span class="avail full">已額滿，將列入候補</span>' : ''}<span class="spacer"></span>${icon('chevdown')}</button></div>`;
-    return `<div class="evcard"><div class="evh"><b>${ev}</b>${q.full ? '<span class="avail full">已額滿，將列入候補</span>' : ''}</div>
-      ${list.map((e, k) => (team ? teamBox(e, k) : indRow(e, k))).join('')}
+    return `<div class="evcard"><div class="evh"><b>${ev}</b>${q.full ? '<span class="avail full">已額滿，將列入候補</span>' : ''}${team ? '' : pasteBtn(`ev:${ev}`)}</div>
+      ${team ? '' : pasteBox(`ev:${ev}`, KIND[ev])}${list.map((e, k) => (team ? teamBox(e, k) : indRow(e, k))).join('')}
       ${list.length < max ? addBtn(ev, team ? '再報名一隊' : `再加一${u}`) : `<span class="small muted">已達每單位上限 ${max} ${u}</span>`}</div>`;
   };
   return `<label style="max-width:320px"><span>學校${REQ}</span><input data-top="unit" value="${esc(d.unit)}" ${r ? 'disabled' : ''}></label>
@@ -364,6 +392,8 @@ document.addEventListener('click', ev => {
   else if ('esave' in d) editSave();
   else if (d.addEntry) { const g = cur(); readGroup(g); g.entries.push(KIND[d.addEntry] === 'team' ? blankTeam(d.addEntry) : blankInd(d.addEntry)); render(); }
   else if (d.delEntry) { const g = cur(); readGroup(g); g.entries = g.entries.filter(e => e.id !== d.delEntry); render(); }
+  else if (d.paste) { const g = cur(); readGroup(g); pasteOpen.has(d.paste) ? pasteOpen.delete(d.paste) : pasteOpen.set(d.paste, ''); render(); const t = $(`[data-ptext="${CSS.escape(d.paste)}"]`); if (t) t.focus(); }
+  else if (d.parse) { const g = cur(); readGroup(g); parsePaste(g, d.parse); render(); }
   else if (d.addMem) { const g = cur(); readGroup(g); const e = g.entries.find(x => x.id === d.addMem); e.members.push(''); render(); const box = $(`[data-eid="${d.addMem}"]`); const ins = $$('[data-f^="m"]', box); ins[ins.length - 1].focus(); }
   else if (d.park) { const [rid, k] = d.park.split('|'); update(n => { const r = n.regs[rid]; const v = Math.max(0, (r.parking || 0) + Number(k)); r.log.push({ ts: Date.now(), by: me, text: `停車證 ${r.parking || 0} 張改為 ${v} 張` }); r.parking = v; if (r.fin && r.fin.state === 'received') r.fin = { ...r.fin, state: 'mismatch', note: '停車證張數變更，請補匯差額' }; }); }
   else if (d.pay) {
@@ -379,6 +409,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'qaq') { qaQ = ev.target.value; $('.qal').innerHTML = qaItems(getState().settings); }
+  if (ev.target.matches('[data-ptext]')) pasteOpen.set(ev.target.dataset.ptext, ev.target.value);
   if (ev.target.matches('[data-wnote]') && wiz) wiz.note = ev.target.value;
   if (ev.target.matches('[data-enote]') && edit) edit.note = ev.target.value;
 });

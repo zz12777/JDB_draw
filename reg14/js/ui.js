@@ -4,6 +4,7 @@ export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const P = {
   plus: '<path d="M8 3v10M3 8h10" fill="none"/>',
+  paste: '<rect x="3" y="3" width="10" height="11" rx="1.2" fill="none"/><path d="M6 3V2h4v1M5.5 7h5M5.5 9.5h5M5.5 12h3" fill="none"/>',
   bell: '<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3z" fill="none"/><path d="M6.8 13.8a1.3 1.3 0 0 0 2.4 0" fill="none"/>',
   menu: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none"/>',
   minus: '<path d="M3 8h10" fill="none"/>',

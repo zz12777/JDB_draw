@@ -783,3 +783,5 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .bigbox { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: #fff; }
 .bigbox canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; background: repeating-linear-gradient(#fff 0 calc(100% - 1px), #f0f3f8 0); border-bottom: 2px dashed var(--line); }
 .bigbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+
+.svinfo { flex-basis: 100%; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.6; margin: 4px 0; }

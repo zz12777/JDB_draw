@@ -191,6 +191,24 @@ export const unitCount = (r, ev) => (r.entries || []).filter(e => e.ev === ev &&
 /** 隊名字數：中文、全形算 1，英文字母、數字等半形算 0.5 */
 export const nameWidth = t => [...String(t || '')].reduce((a, ch) => a + (/[\x20-\x7e]/.test(ch) ? 0.5 : 1), 0);
 
+/** 貼上的名單：拿掉編號，空格、斜線、頓號、逗號、換行都可以隔開 */
+const tok = t => t.replace(/^\d+[.)）]/, '').trim();
+const okTok = t => t && !/^\d+[.)）]?$/.test(t);
+export const splitNames = text => String(text || '').split(/[\s\/／、，,;；|]+/).map(tok).filter(okTok);
+/**
+ * 雙打：每組之間用頓號、逗號或換行，隊友之間用空格或斜線。
+ * 沒有頓號、逗號、換行但有斜線時（王一/李二 陳三/林四），改成空格分組、斜線分隊友。
+ */
+export function splitPairs(text) {
+  const s = String(text || '').trim();
+  const byGroup = /[、，,;；\n]/.test(s) || !/[\/／]/.test(s);
+  const groups = byGroup ? s.split(/[、，,;；\n]+/) : s.split(/\s+/);
+  const out = groups.map(g => g.split(byGroup ? /[\s\/／]+/ : /[\/／]+/).map(tok).filter(okTok)).filter(g => g.length);
+  // 整段只有空格（王一 李二 陳三 林四）：兩兩一組
+  if (out.length === 1 && out[0].length > 2 && out[0].length % 2 === 0) return out[0].reduce((a, n, i) => (i % 2 ? a[a.length - 1].push(n) : a.push([n]), a), []);
+  return out;
+}
+
 export const entryName = e => (KIND[e.ev] === 'team' ? e.name : (e.players || []).filter(Boolean).join('/'));
 export const fmtMoney = n => `NT$ ${Number(n || 0).toLocaleString('en-US')}`;
 export function fmtTime(ts) {

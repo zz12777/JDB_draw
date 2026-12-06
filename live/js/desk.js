@@ -655,7 +655,7 @@ function scoreModal(m) {
     const pts = m.rec.pts || [];
     body = POINTS.map((p, i) => {
       const x = pts[i] || {};
-      const meta = `${svText(x.sv, lineName(lu.a, i), lineName(lu.b, i))}桌次 <select data-ptable="${i}" ${dis}><option value=""></option>${m.tables.map(t => `<option ${Number(x.table) === t ? 'selected' : ''}>${t}</option>`).join('')}</select>${x.ref ? `<span>裁判 ${esc(x.ref)}</span>` : ''}`;
+      const meta = `${svText(x.sv, lineName(lu.a, i) || sideText(m.A, true), lineName(lu.b, i) || sideText(m.B, true), true)}桌次 <select data-ptable="${i}" ${dis}><option value=""></option>${m.tables.map(t => `<option ${Number(x.table) === t ? 'selected' : ''}>${t}</option>`).join('')}</select>${x.ref ? `<span>裁判 ${esc(x.ref)}</span>` : ''}`;
       const vd = m.result.pts && m.result.pts[i] && m.result.pts[i].void;
       return block(i, x.g || [], `第${'一二三四五'[i]}點 ${p.dbl ? '雙打' : '單打'}${vd ? '（不計）' : ''}`, lineName(lu.a, i), lineName(lu.b, i), meta);
     }).join('');
@@ -667,7 +667,7 @@ function scoreModal(m) {
     <div class="duel scduel"><div class="n r gname" id="sc-na">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n gname" id="sc-nb">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
     ${refLine(m, byBtn)}${glogHtml(m, glogOpen)}${byLegend}
-    <div class="pts">${body}</div>${m.team ? '' : `<div class="small" style="text-align:center">${svText(m.rec.sv, sideText(m.A), sideText(m.B))}</div>`}${signBox(m)}
+    <div class="pts">${body}</div>${m.team ? '' : svText(m.rec.sv, sideText(m.A), sideText(m.B))}${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
       ${m.status === 'done' ? '' : `<span class="small muted">棄權：</span>
@@ -679,11 +679,12 @@ function scoreModal(m) {
     </div></div>`;
 }
 /** 裁判打勾的先發球與暫停 */
-function svText(sv, an, bn) {
+function svText(sv, an, bn, full) {
   if (!sv || typeof sv !== 'object') return '';
-  const nmOf = k => esc(String((k === 'a' ? an : bn) || '').split(/\s/).pop());
-  const t = [sv.s ? `先發球 ${nmOf(sv.s)}` : '', sv.sp ? `先發 ${esc(sv.sp)}` : '', sv.rp ? `先接 ${esc(sv.rp)}` : '', sv.ta || sv.tb ? `暫停 ${[sv.ta ? `${nmOf('a')}${sv.ta > 1 ? ` ${fmtTime(sv.ta)}` : ''}` : '', sv.tb ? `${nmOf('b')}${sv.tb > 1 ? ` ${fmtTime(sv.tb)}` : ''}` : ''].filter(Boolean).join('、')}` : ''].filter(Boolean);
-  return t.length ? `<span class="muted">${t.join('　')}</span>　` : '';
+  const nmOf = k => { const n = String((k === 'a' ? an : bn) || ''); return esc(full ? n : n.split(/\s/).pop()); };
+  const tm = (k, v) => (v ? `${nmOf(k)} 暫停${v > 1 ? ` ${fmtTime(v)}` : ''}` : '');
+  const t = [sv.s ? `先發球 ${nmOf(sv.s)}` : '', sv.sp || sv.rp ? [sv.sp ? `先發 ${esc(sv.sp)}` : '', sv.rp ? `先接 ${esc(sv.rp)}` : ''].filter(Boolean).join('　') : '', tm('a', sv.ta), tm('b', sv.tb)].filter(Boolean);
+  return t.length ? `<div class="svinfo">${t.map(x => `<div>${x}</div>`).join('')}</div>` : '';
 }
 function refreshScore() {
   if (!modal || modal.kind !== 'score') return;

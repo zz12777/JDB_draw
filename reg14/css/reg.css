@@ -222,3 +222,9 @@ table.kv.pay .big { font-size: 22px; color: var(--blue); }
 .bill .sub { margin-top: 10px; }
 table.kv.pay { table-layout: fixed; } table.kv.pay td { overflow-wrap: anywhere; word-break: break-word; } table.kv.pay td b { white-space: normal; }
 @media (max-width: 640px) { table.kv.pay th { width: 6.5em; padding: 8px; } table.kv.pay td { padding: 8px; } }
+
+/* 貼上名單 */
+.pastebox { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }
+.pastebox textarea { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.evh .btn[data-paste] { margin-left: auto; }
+.evh .avail + .btn[data-paste] { margin-left: 8px; }
