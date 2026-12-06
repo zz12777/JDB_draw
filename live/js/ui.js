@@ -158,8 +158,10 @@ export function deskBoard(state, d, opt = {}) {
     const x = d.tables.get(t);
     if (!x) return `<button class="wcell" ${pos} data-table="${t}"><span class="bn">${t}</span><span class="bempty">空桌</span></button>`;
     const m = x.m;
-    return `<button class="wcell busy ${opt.alerts && opt.alerts.has(t) ? 'alert' : ''} ${m.status === 'reported' ? 'rep' : ''} ${x.idle ? 'idle' : ''}" ${pos} data-table="${t}" data-mid="${esc(m.id)}">
-      <span class="bn">${t}</span><span class="be">${esc(shortEv(m))}</span>${x.point != null ? `<span class="bpt">第${'一二三四五'[x.point]}點</span>` : ''}
+    // 拆桌：標出同一場的其他桌，滑鼠移上去時同一場的桌子框起來、其他變淡
+    const others = (m.tables || []).map(Number).filter(v => v !== t && d.tables.get(v) && d.tables.get(v).m.id === m.id);
+    return `<button class="wcell busy ${others.length ? 'split' : ''} ${opt.alerts && opt.alerts.has(t) ? 'alert' : ''} ${m.status === 'reported' ? 'rep' : ''} ${x.idle ? 'idle' : ''}" ${pos} data-table="${t}" data-mid="${esc(m.id)}">
+      <span class="bn">${t}</span><span class="be">${esc(shortEv(m))}</span>${x.point != null ? `<span class="bpt">第${'一二三四五'[x.point]}點</span>` : ''}${others.length ? `<span class="wsplit">同場 ${others.join('、')}</span>` : ''}
       ${side(m.A)}${side(m.B)}<span class="wsc">${m.score[0]} : ${m.score[1]}</span>
       <span class="wx">${m.status === 'reported' ? '已打完' : x.idle ? '這桌的點已打完，可派其他場' : `${fmtTime(m.rec.start)} 開賽`}<br>裁判 ${esc(refOf(m, t)) || '未登記'}</span></button>`;
   };

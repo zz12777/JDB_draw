@@ -2228,3 +2228,15 @@ document.addEventListener('click', ev => {
   document.querySelectorAll('.tipcell.tipon').forEach(x => { if (x !== c) x.classList.remove('tipon'); });
   if (c) c.classList.toggle('tipon');
 });
+
+// 球桌狀態：滑鼠移到拆桌的桌子上，同一場的桌子框起來、其他桌變淡
+document.addEventListener('mouseover', ev => {
+  const c = ev.target.closest && ev.target.closest('.wboard .wcell');
+  const board = document.querySelector('.wboard');
+  if (!board) return;
+  const mid = c && c.classList.contains('split') ? c.dataset.mid : '';
+  if (board.dataset.hl === mid) return;
+  board.dataset.hl = mid;
+  board.classList.toggle('hlon', !!mid);
+  board.querySelectorAll('.wcell').forEach(x => x.classList.toggle('hl', !!mid && x.dataset.mid === mid));
+});
