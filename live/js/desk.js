@@ -15,7 +15,7 @@ import { readRosterDocx } from './roster.js';
 import { bracketSvg } from './tree.js';
 import { normalizeTeamName, unitFromTeam, looseKey } from '../../js/schools.js';
 import { trackGameEdits, glogAdd, glogHtml } from './glog.js';
-import { initPad, sigImage } from './sigpad.js';
+import { initPad, sigImage, bigPad } from './sigpad.js';
 
 let tab = 'ctrl';
 let curEv = null;
@@ -728,7 +728,7 @@ function drawModal() {
       <p style="margin:8px 0 2px">大會判 ${esc(w === 'a' ? bn : an)} 棄權</p>
       <p style="margin:6px 0;font-size:17px">讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
       <canvas id="dsig" class="sigpad"></canvas>
-      <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-dsigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-dsigskip>勝方不在場</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-dsigclear>清除重簽</button><button class="btn ghost sm" data-dsigbig>${icon('expand')}放大</button><span class="spacer"></span><button class="btn plain sm" data-dsigskip>勝方不在場</button></div>
       <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn yellow" data-dsigok>${icon('check')}確認送出</button></div></div></div>`;
     initPad($('#dsig'));
     return;
@@ -1778,6 +1778,7 @@ document.addEventListener('click', async ev => {
   if ('desksign' in d && modal && modal.kind === 'score') { modal = { kind: 'dsign', mid: modal.mid }; drawModal(); return; }
   if ('signcancel' in d && modal) { modal = { kind: 'score', mid: modal.mid }; draft = {}; drawModal(); return; }
   if ('dsigclear' in d) { const c = $('#dsig'); if (c && c._reset) c._reset(); return; }
+  if ('dsigbig' in d) { bigPad($('#dsig')); return; }
   if (('dsigok' in d || 'dsigskip' in d) && modal && modal.kind === 'dsign') {
     const m = D.byId.get(modal.mid); if (!m) return;
     const skip = 'dsigskip' in d, c = $('#dsig');

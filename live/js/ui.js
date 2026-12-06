@@ -211,7 +211,7 @@ export function callList(calls, D, opt = {}) {
     const doneBtn = !desk ? '' : done ? `<div class="small bcok">${fmtTime(c.done)} 已廣播</div>`
       : `<button class="btn ghost sm" data-calldone="${c.ts}">${icon('speaker')}已廣播</button>`;
     return `<div class="bci ${desk ? (done ? 'done' : 'todo') : i ? '' : 'new'}"><div class="bch"><span class="bct">${fmtTime(c.ts)}</span>${m ? `<span class="evtag ev-${esc(m.ev)}">${esc(m.ev)}</span><span class="bcm">${esc(m.no)}</span>` : ''}
-      <span class="bctb">${tb.length && !c.recall ? `第 <b>${tb.join('、')}</b> 桌` : ''}</span>${opt.undo ? `<button class="btn ghost sm" data-uncall="${c.ts}" title="收回這則廣播">收回</button>` : ''}</div>
+      <span class="bctb">${tb.length && !c.recall ? `第 <b>${tb.map((t, j) => `<span>${t}${j < tb.length - 1 ? '、' : ''}</span>`).join('')}</b> 桌` : ''}</span>${opt.undo ? `<button class="btn ghost sm" data-uncall="${c.ts}" title="收回這則廣播">收回</button>` : ''}</div>
       <div class="bcv${doneBtn ? ' bcact' : ''}"><span>${c.recall ? `<span class="recall">未到廣播</span>${esc(c.who || '')} 請盡速到<mark class="tbhl">第 ${tb.join('、')} 桌</mark>出場比賽` : m ? `<span class="bcs">${esc(sideText(m.A, m.team))}</span><span class="vs">vs</span><span class="bcs">${esc(sideText(m.B, m.team))}</span>` : esc(c.text)}</span>${doneBtn}</div></div>`;
   }).join('');
 }
