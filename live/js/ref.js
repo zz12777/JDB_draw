@@ -3,6 +3,7 @@ import { derive, sideText, EVENT_FULL, POINTS, gameInvalid, gameWinner, fmtTime 
 import { getState, subscribe, updateMatch, onAuth, refUnlock, writePaths, LOCAL, auth, refConnect, setPresence } from './store.js';
 import { esc, $, $$, icon, toast, tableMap, header, lineName, whenFree } from './ui.js';
 import { trackGameEdits, glogAdd } from './glog.js';
+import { bigPad } from './sigpad.js';
 
 const NAME_KEY = 'jdb-ref-name';
 let name = localStorage.getItem(NAME_KEY) || '';
@@ -169,7 +170,7 @@ function signView(m, back) {
     <div class="sgt"><div class="sgh"><div class="gname ${w === 'a' ? 'win' : 'lost'}">${two(an)}</div><div class="s">${m.score[0]} : ${m.score[1]}</div><div class="gname ${w === 'b' ? 'win' : 'lost'}">${two(bn)}</div></div>${rows}</div>
     <p style="margin:12px 0 6px;font-size:17px">讓${m.team ? '勝隊' : '勝方'} <b>${esc(wn)}</b> 簽名</p>
     <canvas id="sig" class="sigpad"></canvas>
-    <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" data-sigclear>清除重簽</button><button class="btn ghost sm" data-sigbig>${icon('expand')}放大</button><span class="spacer"></span><button class="btn plain sm" data-sigskip>勝方不在場</button></div>
     <div class="row" style="margin-top:10px">${m.rec.wo ? '' : '<button class="btn ghost" data-sigback>返回修改比分</button>'}<span class="spacer"></span><button class="btn yellow" data-sigok>${icon('check')}確認送出</button></div></div>`;
 }
 /** 結束按鈕的文字：個人賽有勝方、團體賽分出勝負（預賽要打完前三點，決賽贏三點即可）就變成「本場結束，勝方簽名」 */
@@ -294,6 +295,7 @@ document.addEventListener('click', ev => {
     render(); toast('已申請棄權，等待大會判定');
   }
   else if ('sigclear' in d) { const c = $('#sig'); if (c && c._reset) c._reset(); }
+  else if ('sigbig' in d) bigPad($('#sig'));
   else if ('sigback' in d) { const x = curX(); if (x) sigBack[x.m.id] = scKey(x.m); signing = null; render(); }
   else if ('sigok' in d || 'sigskip' in d) {
     const x = curX(); if (!x || !signing) return;

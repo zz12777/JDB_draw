@@ -777,3 +777,8 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .wcell .wsplit { display: inline-block; align-self: flex-start; margin: 2px 0; font-size: 11px; font-weight: 700; color: #fff; background: var(--blue); border-radius: 999px; padding: 0 6px; }
 .wboard.hlon .wcell { opacity: .35; }
 .wboard.hlon .wcell.hl { opacity: 1; outline: 3px solid var(--blue); outline-offset: -3px; }
+/* 放大簽名 */
+.bigpad { position: fixed; inset: 0; z-index: 9999; background: #fff; overflow: hidden; touch-action: none; }
+.bigbox { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: #fff; }
+.bigbox canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; background: repeating-linear-gradient(#fff 0 calc(100% - 1px), #f0f3f8 0); border-bottom: 2px dashed var(--line); }
+.bigbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
