@@ -13,6 +13,7 @@ const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - 
 import { mergeHistory } from './history.js';
 import { BOOK, bookHtml } from './book.js';
 import { fbButton } from './feedback.js';
+import { lostButton, openLost } from './lost.js';
 import { sideTargets, followBtn, toggleFollow, followList, labelOf, pendingNotes, markSeen, noteHtml } from './follow.js';
 
 let evPicked = false;
@@ -25,7 +26,7 @@ function render() {
   const s = held(getState());
   // 決賽籤號要等大會台按「確定並公開」才顯示
   D = derive({ ...s, events: (s.events || []).map(e => (e.finalPub ? e : { ...e, finalPos: {} })) });
-  $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: fbButton() });
+  $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: lostButton() + fbButton() });
   if (tab === 'time' && !s.sched) tab = 'sched';
   $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'time' || s.sched).map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}<span>${t}</span></button>`).join('');
   // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）
@@ -251,6 +252,7 @@ document.addEventListener('click', ev => {
     else if (b.dataset.callsmore !== undefined) { callsOpen = !callsOpen; render(); }
     else if (b.dataset.hy) { hy = b.dataset.hy === 'cur' ? null : Number(b.dataset.hy); render(); }
     else if (b.dataset.ev) { curEv = b.dataset.ev; evPicked = true; render(); }
+    else if ('lost' in b.dataset) openLost();
     else if ('tierules' in b.dataset) tieRules(true);
     else if (b.dataset.tiegrp) tieRules(b.dataset.tiegrp);
     else if ('tieclose' in b.dataset) tieRules(false);

@@ -785,3 +785,21 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .bigbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
 
 .svinfo { flex-basis: 100%; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.6; margin: 4px 0; }
+
+/* 失物招領 */
+.top .tbtn.keep { white-space: nowrap; }
+.top .tbtn .lshort { display: none; }
+@media (max-width: 640px) { .top .tbtn.keep .lshort { display: inline; } .top .tbtn.keep .lfull { display: none; } }
+.lmodal { width: min(760px, 100%); }
+.lnote { background: var(--yellow-soft, #fff7d6); border-left: 4px solid var(--yellow); border-radius: 6px; padding: 8px 12px; margin: 10px 0 12px; font-size: 14px; line-height: 1.7; }
+.lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+@media (max-width: 420px) { .lgrid { grid-template-columns: 1fr 1fr; gap: 8px; } }
+.lcard { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; display: flex; flex-direction: column; }
+.lcard img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; cursor: zoom-in; background: #f1f4f9; }
+.lcard figcaption { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; overflow-wrap: anywhere; }
+.lcard.got { opacity: .55; }
+.lact { padding: 0 8px 8px; gap: 6px; flex-wrap: nowrap; }
+#lzoom { position: fixed; inset: 0; z-index: 10000; background: rgba(10, 20, 40, .85); display: flex; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
+#lzoom img { max-width: 100%; max-height: 100%; border-radius: 6px; }
+.ladd .lprev { max-width: min(100%, 320px); max-height: 320px; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 10px; }
+.lin { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }

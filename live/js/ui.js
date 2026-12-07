@@ -6,6 +6,9 @@ export const $ = (sel, el = document) => el.querySelector(sel);
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
 const ICONS = {
+  bag: '<path d="M3.5 5.5h9l-.8 8h-7.4z" fill="none"/><path d="M6 5.5V4.5a2 2 0 0 1 4 0v1" fill="none"/>',
+  camera: '<path d="M2 5.5h3l1.2-1.8h3.6L11 5.5h3v7.5H2z" fill="none"/><circle cx="8" cy="9.2" r="2.3" fill="none"/>',
+  trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none"/>',
   board: '<rect x="1.8" y="3" width="12.4" height="9" rx="1" fill="none"/><path d="M8 3v9M4 6h1.6v3H4zM10.4 6H12v3h-1.6zM5 12.5v1.5M11 12.5v1.5" fill="none"/>',
   bell: '<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3z" fill="none"/><path d="M6.8 13.8a1.3 1.3 0 0 0 2.4 0" fill="none"/>',
   whistle: '<circle cx="5.5" cy="10" r="3.5" fill="none"/><path d="M8.5 7.6 14 5.5V9l-5 .5M5.5 10h.01" fill="none"/><path d="M3 3.5l1.5 1.5M6 2.5v1.8" fill="none"/>',
@@ -230,7 +233,7 @@ export function refOf(m, t) {
  */
 export function sysNav(cur, root, blank = false) {
   // 大會台和抽籤系統不會同時使用，大會台不放抽籤系統的連結
-  const items = [['home', '首頁', ''], ['draw', '抽籤系統', 'draw/'], ['desk', '大會台', 'live/desk.html'], ['guide', '功能總覽', 'guide/']].filter(([k]) => !(cur === 'desk' && k === 'draw'));
+  const items = [['home', '首頁', ''], ['draw', '抽籤系統', 'draw/'], ['desk', '大會台', 'live/desk.html'], ['guide', '功能總覽', 'guide/'], ['lost', '失物招領', 'lost/']].filter(([k]) => !(cur === 'desk' && k === 'draw'));
   return `<nav class="top-nav" aria-label="切換系統">${items.map(([k, t, p]) => `<a class="${k === cur ? 'on' : ''}" href="${root}${p}"${blank && k !== cur ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`).join('')}</nav>`;
 }
 /** 標題列。opt.nav：要顯示切換系統時填目前系統；links：本頁專用連結；opt.account：登出按鈕 */

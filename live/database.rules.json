@@ -306,6 +306,36 @@
       "$other": {
         ".validate": "false"
       }
+    },
+    "lost": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      "items": {
+        "$id": {
+          ".validate": "newData.hasChildren(['img', 'ts'])",
+          "img": {
+            ".validate": "newData.isString() && newData.val().length < 400000 && newData.val().beginsWith('data:image/')"
+          },
+          "t": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "got": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "note": {
+        ".validate": "newData.isString() && newData.val().length <= 300"
+      },
+      "$other": {
+        ".validate": false
+      }
     }
   }
 }
