@@ -1438,6 +1438,8 @@ function viewSetup(s) {
       <span class="small">${impAt(s.rosterAt, s.rosterFile)}</span></div>
       ${rosterGuess.length ? `<p class="small">籤表隊名與名單寫法不同，已依校名對應，請確認：${esc(rosterGuess.join('、'))}</p>` : ''}
       ${rosterMiss.length ? `<p class="small" style="color:var(--red)">名單中找不到以下隊伍，排點時請直接輸入姓名：${esc(rosterMiss.join('、'))}</p>` : ''}</div>
+    <div class="panel"><h2>更正姓名</h2>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="rnfrom" placeholder="原本" maxlength="20" style="width:120px"><span>→</span><input id="rnto" placeholder="改成" maxlength="20" style="width:120px"><button class="btn sm" data-rename>更正</button></div></div>
     <div class="panel"><h2>匯入賽程時間表（Excel 檔）</h2>
       <div class="row"><label class="btn ghost sm">${icon('upload')}選擇賽程時間表<input type="file" accept=".xlsx" hidden data-sched></label>
       <span class="small">${s.sched ? impAt(s.sched.at, s.sched.file) : ''}</span></div></div>
@@ -1693,6 +1695,34 @@ async function importAll(files) {
   }
   toast(`${ok.length ? `已匯入：${ok.join('、')}` : ''}${ok.length && fail.length ? '；' : ''}${fail.length ? `未匯入：${fail.join('、')}` : ''}`);
 }
+/**
+ * 更正姓名：籤表、名單、每場紀錄（點單、比分紀錄）、大會點單、線上點單裡出現的原本姓名，全部換成新姓名。
+ * 重新匯入名單只會換掉名單，已送出的點單和比賽紀錄不會跟著改，所以另外提供這個。
+ */
+function renamePlayer() {
+  const from = ($('#rnfrom').value || '').trim(), to = ($('#rnto').value || '').trim();
+  if (!from || !to || from === to) { toast('請輸入原本與改成的姓名'); return; }
+  let n = 0;
+  const fix = v => {
+    if (typeof v === 'string') { if (!v.includes(from)) return v; n += v.split(from).length - 1; return v.split(from).join(to); }
+    if (Array.isArray(v)) return v.map(fix);
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)]));
+    return v;
+  };
+  const s0 = getState();
+  const olu = {};
+  Object.entries(s0.olu || {}).forEach(([mid, t]) => Object.entries(t || {}).forEach(([k, v]) => { const before = n, nv = fix(v); if (n > before) olu[`olu/${mid}/${k}`] = JSON.stringify(nv); }));
+  const preview = n;
+  ['events', 'm', 'dlu'].forEach(k => fix(s0[k]));
+  if (!n) { toast(`找不到「${from}」`); return; }
+  if (!confirm(`把 ${n} 處「${from}」改成「${to}」？`)) return;
+  n = 0;
+  update(s => { s.events = fix(s.events); s.m = fix(s.m); s.dlu = fix(s.dlu); });
+  if (preview) writePaths(olu).catch(err => toast(`線上點單更新失敗：${err.message || err}`));
+  toast(`已更正 ${n + preview} 處`);
+  $('#rnfrom').value = ''; $('#rnto').value = '';
+}
+
 async function importRoster(file) {
   let found;
   try { found = await readRosterDocx(file); } catch (err) { toast(`讀取失敗：${err.message}`); return; }
@@ -1744,6 +1774,7 @@ document.addEventListener('click', async ev => {
   const d = t.dataset;
   if ('signin' in d) { auth.signIn(); return; }
   if ('signout' in d) { auth.signOut(); return; }
+  if ('rename' in d) { renamePlayer(); return; }
   if ('strong' in d) {
     const rows = strongRows(getState());
     try { await navigator.clipboard.writeText(rows.map(r => r.join('\t')).join('\n')); toast(`已複製 ${rows.length} 列，請貼到猛將資料庫試算表最下方`); } catch (e) { toast('無法複製'); }
