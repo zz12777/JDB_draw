@@ -1438,6 +1438,7 @@ function viewSetup(s) {
       <span class="small">${impAt(s.rosterAt, s.rosterFile)}</span></div>
       ${rosterGuess.length ? `<p class="small">籤表隊名與名單寫法不同，已依校名對應，請確認：${esc(rosterGuess.join('、'))}</p>` : ''}
       ${rosterMiss.length ? `<p class="small" style="color:var(--red)">名單中找不到以下隊伍，排點時請直接輸入姓名：${esc(rosterMiss.join('、'))}</p>` : ''}</div>
+    <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>
     <div class="panel"><h2>更正姓名</h2>
       <div class="row" style="gap:8px;flex-wrap:wrap"><input id="rnfrom" placeholder="原本" maxlength="20" style="width:120px"><span>→</span><input id="rnto" placeholder="改成" maxlength="20" style="width:120px"><button class="btn sm" data-rename>更正</button></div></div>
     <div class="panel"><h2>匯入賽程時間表（Excel 檔）</h2>
@@ -1699,6 +1700,16 @@ async function importAll(files) {
  * 更正姓名：籤表、名單、每場紀錄（點單、比分紀錄）、大會點單、線上點單裡出現的原本姓名，全部換成新姓名。
  * 重新匯入名單只會換掉名單，已送出的點單和比賽紀錄不會跟著改，所以另外提供這個。
  */
+// 成績鎖定：鎖定後這一屆的資料全部唯讀（資料庫規則擋），只有交大盃、女桌兩個帳號能鎖定或解除
+let lockOn = null, lockAsk = 0;
+const loadLock = () => { if (Date.now() - lockAsk < 5000) return; lockAsk = Date.now(); readPath('lock').then(v => { lockOn = v === true; bgRender(); }).catch(() => {}); };
+async function setLock(on) {
+  if (!confirm(on ? '鎖定後所有人都不能修改這一屆的資料，確定？' : '解除後可以修改成績與名單，改完記得再鎖定。')) return;
+  try { await writePaths({ lock: on ? true : null }); lockOn = on; toast(on ? '已鎖定' : '已解除'); }
+  catch (err) { toast(`失敗：${/permission/i.test(err.message || '') ? '只有交大盃、女桌帳號可以操作，或規則尚未更新' : err.message}`); }
+  render();
+}
+
 function renamePlayer() {
   const from = ($('#rnfrom').value || '').trim(), to = ($('#rnto').value || '').trim();
   if (!from || !to || from === to) { toast('請輸入原本與改成的姓名'); return; }
@@ -1775,6 +1786,7 @@ document.addEventListener('click', async ev => {
   if ('signin' in d) { auth.signIn(); return; }
   if ('signout' in d) { auth.signOut(); return; }
   if ('rename' in d) { renamePlayer(); return; }
+  if (d.lockset) { setLock(d.lockset === '1'); return; }
   if ('strong' in d) {
     const rows = strongRows(getState());
     try { await navigator.clipboard.writeText(rows.map(r => r.join('\t')).join('\n')); toast(`已複製 ${rows.length} 列，請貼到猛將資料庫試算表最下方`); } catch (e) { toast('無法複製'); }
@@ -2243,7 +2255,7 @@ subscribe((s, local) => {
     if (local || inModal) refreshScore(); else drawModal();
   }
 });
-onAuth(a => { if (a.error && (a.isAdmin || !a.cloud)) toast(a.error); bgRender(); });
+onAuth(a => { if (a.error && (a.isAdmin || !a.cloud)) toast(a.error); if (a.isAdmin && lockOn == null) loadLock(); bgRender(); });
 setInterval(() => { const a = document.activeElement; if (!modal && !(a && /INPUT|SELECT/.test(a.tagName))) bgRender(); }, 30000);
 setInterval(noticePop, 15000);
 setInterval(() => { if (D) watchPendCheck(); }, 30000);

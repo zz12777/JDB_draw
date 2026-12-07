@@ -118,23 +118,26 @@
           "$k": {
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "parking": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
-        ".validate": "!newData.exists() || (newData.isString() && newData.val().length < 20000)"
+        ".validate": "root.child('t13').child('lock').val() != true && (!newData.exists() || (newData.isString() && newData.val().length < 20000))"
       },
       "checkin": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         "$key": {
           ".validate": "newData.isString() && newData.val().length < 600"
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "desk": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
-        ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)"
+        ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "teamacl": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -144,7 +147,8 @@
           "$em": {
             ".write": "auth != null && auth.token.email_verified == true && data.parent().child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'owner' && $em != auth.token.email.toLowerCase().replace('.', ',') && ((newData.exists() && newData.val() == 'editor') || (!newData.exists() && data.val() == 'editor'))"
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "myteams": {
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -154,7 +158,8 @@
             ".write": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'owner' && $em != auth.token.email.toLowerCase().replace('.', ',')",
             ".validate": "newData.val() == true"
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "olu": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -165,7 +170,8 @@
             ".write": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists() && !(root.child('t13').child('pub').child('m').child($mid).child('start').exists()) && !(data.exists() && data.val().contains('\"final\":true'))",
             ".validate": "newData.isString() && newData.val().length < 3000"
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "nudge": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -175,20 +181,23 @@
           "$mid": {
             ".validate": "newData.isString() && newData.val().length < 1000"
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "refauth": {
         "$uid": {
           ".read": "auth != null && auth.uid == $uid",
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().parent().child('reftry').child($uid).val() == now"
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "reftry": {
         "$uid": {
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 3000)"
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "feedback": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -214,13 +223,15 @@
           "$other": {
             ".validate": false
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "fbts": {
         "$uid": {
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "sign": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -249,7 +260,8 @@
           "$other": {
             ".validate": false
           }
-        }
+        },
+        ".validate": "root.child('t13').child('lock').val() != true"
       },
       "online": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -272,6 +284,11 @@
             ".validate": "false"
           }
         }
+      },
+      "lock": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com')",
+        ".validate": "newData.isBoolean()"
       }
     },
     "history": {
