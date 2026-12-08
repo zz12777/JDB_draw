@@ -7,6 +7,7 @@ import { parseTimetable, slotOf } from './timetable.js';
 import { demoState } from './demo.js';
 import { timetableHtml, callOrder, cellMatches } from './ttview.js';
 import { buildNotices, noticesHtml, KIND_NAME } from './notices.js';
+import { docsView, docsClick } from './docs.js';
 import { checkinSections, missingLineup } from './units.js';
 import { readWorkbookValues, readFormFile } from '../../js/reader.js';
 import { parseResponses, EVENTS } from '../../js/parse.js';
@@ -23,7 +24,7 @@ let modal = null; // { kind: 'score' | 'lineup', mid }
 let draft = {}; // 排點視窗內尚未儲存的內容：{ a: [...], b: [...] }，關閉視窗才清掉
 let D = null;
 
-const TABS = [['ctrl', '賽程控制'], ['rec', '籤表'], ['time', '時間表'], ['notice', '場控提醒'], ['tables', '球桌狀態'], ['refs', '裁判'], ['draw', '決賽抽籤'], ['ann', '成績公告'], ['setup', '資料設定']];
+const TABS = [['ctrl', '賽程控制'], ['rec', '籤表'], ['time', '時間表'], ['notice', '場控提醒'], ['tables', '球桌狀態'], ['refs', '裁判'], ['draw', '決賽抽籤'], ['ann', '成績公告'], ['docs', '文件'], ['setup', '資料設定']];
 const busyOpen = new Set();
 let paperSet = new Set();
 let parkOpen = false, staffSetOpen = false;
@@ -31,7 +32,7 @@ const roundOpen = new Set();
 let legendOpen = false;
 const PILL_ORDER = ['男單', '女單', '男雙', '女雙', '男團', '女團', '社團'];
 const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - PILL_ORDER.indexOf(b.name));
-const TAB_ICON = { ctrl: 'bracket', rec: 'clipboard', time: 'clock', notice: 'bell', tables: 'tables', refs: 'board', draw: 'shuffle', ann: 'trophy', setup: 'gear' };
+const TAB_ICON = { ctrl: 'bracket', rec: 'clipboard', time: 'clock', notice: 'bell', tables: 'tables', refs: 'board', draw: 'shuffle', ann: 'trophy', docs: 'print', setup: 'gear' };
 let refTab = 'avail', staffOpen = null, staffFixed = false;
 let rosterMiss = [], rosterGuess = [];
 
@@ -64,7 +65,7 @@ function render() {
   // 重畫時保留側欄、籤表、裁判列等自己的捲動位置，不然每次資料更新都跳回最上面
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]);
   const was = tab;
-  $('#main').innerHTML = (tab === 'notice' ? noticeBanner(s) : '') + drawReminders(s) + (tab === 'ctrl' ? viewCtrl(s) : tab === 'notice' ? viewNotice(s) : tab === 'rec' ? viewRec(s) : tab === 'time' ? viewTimeDesk(s) : tab === 'tables' ? viewTables(s) : tab === 'draw' ? viewDraw(s) : tab === 'refs' ? viewRefs(s) : tab === 'ann' ? viewAnn(s) : viewSetup(s));
+  $('#main').innerHTML = (tab === 'notice' ? noticeBanner(s) : '') + drawReminders(s) + (tab === 'ctrl' ? viewCtrl(s) : tab === 'notice' ? viewNotice(s) : tab === 'rec' ? viewRec(s) : tab === 'time' ? viewTimeDesk(s) : tab === 'tables' ? viewTables(s) : tab === 'draw' ? viewDraw(s) : tab === 'refs' ? viewRefs(s) : tab === 'ann' ? viewAnn(s) : tab === 'docs' ? docsView(s, D) : viewSetup(s));
   // 換項目時輪次欄從頭開始；同一個項目資料更新時留在原本看的輪次
   if (was === lastTab && curEv === lastEvR) document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
   lastTab = was; lastEvR = curEv;
@@ -682,7 +683,7 @@ function scoreModal(m) {
   return `<div class="modal"><div class="row"><h2>${EVENT_FULL[m.ev]} ${esc(m.no)}　成績</h2>${chip(m)}${m.status === 'playing' && m.tables.length ? `<span class="small muted">第 ${m.tables.join('、')} 桌</span>` : ''}<span class="spacer"></span><button class="btn ghost sm" data-close aria-label="關閉" title="關閉">${icon('close')}</button></div>
     <div class="duel scduel"><div class="n r gname" id="sc-na">${m.team ? esc(sideText(m.A, true)) : twoLine(sideText(m.A))}</div><div class="total" id="sc-total"></div><div class="n gname" id="sc-nb">${m.team ? esc(sideText(m.B, true)) : twoLine(sideText(m.B))}</div></div>
     ${!m.known && hasRec(m) ? `<div class="alertbox" style="margin:6px 0">對手還沒確定，但這場已經有比分紀錄（可能是前一輪的成績改過）。確認不是這兩位的比賽，可以清除這場紀錄。<div class="row" style="margin-top:6px"><span class="spacer"></span><button class="btn ghost sm danger" data-scwipe>清除這場紀錄</button></div></div>` : ''}
-    ${refLine(m, byBtn)}${glogHtml(m, glogOpen)}${byLegend}
+    ${refLine(m, byBtn)}${glogHtml(m, glogOpen)}${byLegend}${splitBar(m)}
     <div class="pts">${body}</div>${m.team ? '' : svText(m.rec.sv, sideText(m.A), sideText(m.B))}${signBox(m)}
     <p class="small" id="sc-note" style="color:var(--red);min-height:18px"></p>
     <div class="row">
@@ -693,6 +694,17 @@ function scoreModal(m) {
       <span class="spacer"></span>
       ${m.status === 'done' ? '<span class="small muted">已完賽</span>' : `<button class="btn yellow" data-confirm id="sc-confirm">${icon('check')}結束本場</button>`}
     </div></div>`;
+}
+/** 拆桌：進行中的團體賽，選還沒打完的點和一張空桌，直接多開一桌 */
+function splitBar(m) {
+  if (!m.team || m.status !== 'playing' || !m.tables.length) return '';
+  const n = getState().tables || 24;
+  const left = POINTS.map((_, i) => i).filter(i => !m.result.pts[i].winner), pt = i => ((m.rec.pts || [])[i] || {}).table;
+  const def = left.find(i => !pt(i) && !((m.rec.pts || [])[i] || {}).g) ?? left[left.length - 1];
+  const free = Array.from({ length: n }, (_, i) => i + 1).filter(t => !(D.tables.get(t) && D.tables.get(t).m.status === 'playing'));
+  if (!left.length || !free.length) return '';
+  return `<div class="splitbar"><b>${icon('link')}拆桌</b><select data-splitpt>${left.map(i => `<option value="${i}" ${i === def ? 'selected' : ''}>第${'一二三四五'[i]}點</option>`).join('')}</select>
+    <span class="splitto">${free.map(t => `<button class="btn ghost sm" data-splitto="${t}">${t}</button>`).join('')}</span></div>`;
 }
 /** 裁判打勾的先發球與暫停 */
 function svText(sv, an, bn, full) {
@@ -960,16 +972,16 @@ function noticeClick(d) {
   }
   return false;
 }
-/** 決賽籤表列印：籤表與第一輪賽程開在新分頁，直接叫出列印（可另存 PDF） */
+/** 決賽籤表列印：只印籤表（A4 直式），開在新分頁直接叫出列印（可另存 PDF） */
 function printFinal(s) {
-  const tree = document.querySelector('.treebox'), frt = document.querySelector('table.frt');
+  const tree = document.querySelector('.treebox');
   if (!tree) return;
   const css = new URL('../css/live.css', import.meta.url).href;
   const title = `${s.edition || ''}${s.title || '交大盃'} ${EVENT_FULL[curEv] || curEv} 決賽籤表`;
   const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="${css}">
-    <style>@page { size: A4 landscape; margin: 10mm; } body { background: #fff; padding: 12px; } h1 { font-size: 20px; margin: 0 0 8px; color: var(--blue); } h2 { font-size: 16px; margin: 14px 0 6px; }
-    .treebox { overflow: visible; } .treebox svg { width: 100%; height: auto; max-height: 150mm; } table.frt { page-break-inside: avoid; } .pb { page-break-before: always; }</style></head>
-    <body><h1>${esc(title)}</h1><div class="treebox">${tree.innerHTML}</div>${frt ? `<div class="pb"></div><h2>決賽第一輪賽程</h2>${frt.outerHTML}` : ''}
+    <style>@page { size: A4 portrait; margin: 10mm; } body { background: #fff; padding: 12px; } h1 { font-size: 20px; margin: 0 0 8px; color: var(--blue); } h2 { font-size: 16px; margin: 14px 0 6px; }
+    .treebox { overflow: visible; } .treebox svg { width: 100%; height: auto; max-height: 255mm; }</style></head>
+    <body><h1>${esc(title)}</h1><div class="treebox">${tree.innerHTML}</div>
     <script>addEventListener('load', () => setTimeout(() => print(), 400));<\/script></body></html>`;
   window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
 }
@@ -1856,6 +1868,13 @@ document.addEventListener('click', async ev => {
   if ('desksign' in d && modal && modal.kind === 'score') { modal = { kind: 'dsign', mid: modal.mid }; drawModal(); return; }
   if ('signcancel' in d && modal) { modal = { kind: 'score', mid: modal.mid }; draft = {}; drawModal(); return; }
   if (d.luhide) { luHide.has(d.luhide) ? luHide.delete(d.luhide) : luHide.add(d.luhide); drawModal(); return; }
+  if (d.splitto && modal) {
+    const mid = modal.mid, m = D.byId.get(mid), t = Number(d.splitto), pi = Number(($('[data-splitpt]') || {}).value);
+    if (!m || Number.isNaN(pi)) return;
+    setTables(mid, [...m.tables, t].join('、'), true, true);
+    updateMatch(mid, r => { r.pts = r.pts || []; r.pts[pi] = r.pts[pi] || {}; r.pts[pi].table = t; });
+    toast(`第${'一二三四五'[pi]}點改到第 ${t} 桌`); drawModal(); return;
+  }
   if ('dsigclear' in d) { const c = $('#dsig'); if (c && c._reset) c._reset(); return; }
   if ('dsigbig' in d) { bigPad($('#dsig')); return; }
   if (('dsigok' in d || 'dsigskip' in d) && modal && modal.kind === 'dsign') {
@@ -1973,6 +1992,7 @@ document.addEventListener('click', async ev => {
     toast(`已新增 ${u}`); return;
   }
   if (noticeClick(d)) return;
+  if (docsClick(d, getState(), D, { rareList, RARE })) return;
   if (['hnew', 'hsel', 'hcancel', 'hadd', 'hdel', 'hsave', 'hrevert'].some(k => k in d)) { histClick(d); return; }
   if (d.gopub) { tab = 'draw'; curEv = d.gopub; evPicked = true; render(); return; }
   if (d.tab) { tab = d.tab; render(); }

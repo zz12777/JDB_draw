@@ -111,6 +111,9 @@ export function buildNotices(raw) {
     const soc = finLast(['社團']);
     if (soc) add(d, day, toMin(soc), 'award', '社會組決賽最後一場開打，準備社會組頒獎');
 
+    // 社會組倒數第二輪：剩下的場次用不到靠出口那排，先撤方便運出
+    const socSt = [...new Set(slots.filter(x => x.ev === '社團' && !x.draw).sort((x, y) => x.d - y.d || x.s.localeCompare(y.s)).map(x => `${x.d}|${x.s}`))];
+    if (socSt.length >= 2) { const [sd, ssT] = socSt[socSt.length - 2].split('|'); if (Number(sd) === d) add(d, day, toMin(ssT), 'prep', '社會組剩下兩場共十桌的比賽，可拆掉靠近出口的一排（17-24），比較好運送出去'); }
     // 最後一天倒數第二個時段：開始撤桌、場地復原
     if (di === days.length - 1 && starts.length > 2) add(d, day, toMin(starts[starts.length - 2]), 'prep', '開始撤用不到的球桌，場地復原');
   });

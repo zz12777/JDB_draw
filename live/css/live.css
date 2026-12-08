@@ -807,3 +807,15 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .lin { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
 
 .lumask { flex: 1; letter-spacing: 4px; color: var(--muted); padding: 4px 0; }
+
+/* 成績視窗：拆桌 */
+.splitbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px; margin: 6px 0; background: #f4f7fc; border: 1px solid var(--line); border-radius: 8px; }
+.splitbar b { display: inline-flex; align-items: center; gap: 4px; color: var(--blue); }
+.splitbar .splitto { display: flex; flex-wrap: wrap; gap: 4px; }
+.splitbar .splitto .btn { min-width: 36px; justify-content: center; padding: 2px 6px; }
+
+/* 文件分頁 */
+.docs .docrow { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.docs .docrow:last-child { border-bottom: 0; }
+.docs .docrow > .icon { color: var(--blue); }
+.docs .docrow select { padding: 3px 6px; }
