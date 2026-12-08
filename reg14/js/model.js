@@ -1,4 +1,4 @@
-// 參賽者系統（第十四屆起）原型：資料規則。示範模式資料只存在瀏覽器，不連比賽用的資料庫。
+// 參賽者系統（第十四屆起）：資料規則（示範模式與連資料庫共用）。
 
 export const GROUPS = {
   M: { name: '大專男子組', events: ['男團', '男單', '男雙'] },
@@ -106,7 +106,8 @@ export function doneAt(st, r, e) {
   const b = st.settings.basis; r = leadOf(st, r);
   if (b === 'submit') return e.ts;
   if (b === 'received') return r.fin && r.fin.state === 'received' ? r.fin.at : null;
-  return (r.pays || []).length ? r.pays[0].ts : null;
+  // 連資料庫時，首次匯款回報時間放在公開摘要（payTs），別人的報名也能算名額
+  return r.payTs || ((r.pays || []).length ? r.pays[0].ts : null);
 }
 function calc(st) {
   if (cache.has(st)) return cache.get(st);
@@ -173,15 +174,18 @@ export function feeOf(st, r) {
 /** 繳費狀態（整筆送出） */
 export function payState(st, r) {
   r = leadOf(st, r);
+  // 金額不符之後又回報了一筆：顯示「已回報，待對帳」
+  if (r.fin && r.fin.state === 'mismatch' && (r.pays || []).some(p => p.ts > r.fin.at)) return 'reported';
   if (r.fin && r.fin.state) return r.fin.state;
-  return (r.pays || []).length ? 'reported' : 'none';
+  return (r.pays || []).length || r.payTs ? 'reported' : 'none';
 }
 export const paidSum = (st, r) => (leadOf(st, r).pays || []).reduce((a, p) => a + Number(p.amount || 0), 0);
 
 /** 報名者能管理的報名 */
 export function mine(st, email) {
   const m = norm(email);
-  return Object.values(st.regs || {}).filter(r => norm(r.contact.email) === m || (r.editors || []).some(x => norm(x) === m)).sort((a, b) => a.createdAt - b.createdAt);
+  // 連資料庫時以 acl（擁有者與共同管理）為準
+  return Object.values(st.regs || {}).filter(r => (r.acl ? r.acl.includes(m) : norm(r.contact.email) === m || (r.editors || []).some(x => norm(x) === m))).sort((a, b) => a.createdAt - b.createdAt);
 }
 
 /** 單位每項目已報名數（個人賽每單位上限用；不含退出） */

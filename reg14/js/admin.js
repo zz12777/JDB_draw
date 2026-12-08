@@ -1,6 +1,6 @@
 // 參賽者系統原型：管理頁（報名回覆表格、名額、候補遞補、繳費對帳、修改紀錄、設定）
 import { GROUPS, EVENTS, KIND, UNIT_WORD, STATUS_TEXT, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, timelineFrom, feeOf, payState, paidSum, leadOf, batchRegs, entryName, fmtMoney, fmtTime, fmtDT } from './model.js';
-import { getState, update, subscribe, resetDemo } from './store.js';
+import { getState, update, subscribe, resetDemo, DEMO, getUser, onUser, signIn, signOut, wipeRegs } from './store.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
 
 const ROLE_KEY = 'jdb-reg14-role';
@@ -8,19 +8,26 @@ let role = (() => { try { return localStorage.getItem(ROLE_KEY) || 'finance'; } 
 let tab = 'sheet';
 const sheet = { name: 'team', q: '', ev: '', st: '', sort: null, dir: 1 };
 let detail = null; // 打開明細的報名 id
-const fin = () => role === 'finance';
-const BY = () => (fin() ? 'finance@example.com' : 'admin@example.com');
+// 連資料庫時：登入的管理員帳號在「總召、總務帳號」名單內就是總務身分
+const fin = () => (DEMO ? role === 'finance' : (getState().settings.finance || []).map(x => x.toLowerCase()).includes(getUser().email.toLowerCase()));
+const BY = () => (DEMO ? (fin() ? 'finance@example.com' : 'admin@example.com') : getUser().email);
 
 const TABS = [['sheet', '報名回覆', 'table'], ['quota', '名額', 'bars'], ['wait', '候補遞補', 'list'], ['pay', '繳費對帳', 'money'], ['req', '修改紀錄', 'swap'], ['qa', 'Q&A', 'help'], ['set', '設定', 'gear']];
 
 function render() {
-  const st = getState();
-  $('#top').innerHTML = header(st.settings, '報名管理', `<label class="rolesel">示範身分<select data-role><option value="finance" ${fin() ? 'selected' : ''}>總召、總務</option><option value="admin" ${fin() ? '' : 'selected'}>管理員</option></select></label>`);
+  const st = getState(), u = getUser();
+  if (!DEMO && (!u.ready || !u.email || !u.admin || !st.loaded)) {
+    $('#top').innerHTML = header(st.settings, '報名管理', u.email ? `<span class="who">${icon('user')}<span>${esc(u.email)}</span></span><button class="btn ghost sm" data-gout>登出</button>` : '');
+    $('#tabs').innerHTML = '';
+    $('#main').innerHTML = `<div class="panel narrow center">${!u.ready || (u.admin && !st.loaded) ? '<p class="muted">讀取中。</p>' : !u.email ? '<h2>報名管理</h2><p class="small">僅限管理員</p><button class="btn" data-glogin>以 Google 帳號登入</button>' : `<p>${esc(u.email)} 沒有管理員權限，請先在首頁加入管理員。</p><button class="btn ghost" data-gout>改用其他帳號</button>`}</div>`;
+    return;
+  }
+  $('#top').innerHTML = header(st.settings, '報名管理', DEMO ? `<label class="rolesel">示範身分<select data-role><option value="finance" ${fin() ? 'selected' : ''}>總召、總務</option><option value="admin" ${fin() ? '' : 'selected'}>管理員</option></select></label>` : `<span class="who">${icon('user')}<span>${esc(u.email)}</span></span><button class="btn ghost sm" data-gout>登出</button>`);
   const unpaid = Object.values(st.regs).filter(r => leadOf(st, r) === r && payState(st, r) === 'reported').length;
   const badge = k => (k === 'pay' && unpaid && fin() ? `<span class="badge">${unpaid}</span>` : '');
   $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'pay' || fin()).map(([k, t, ic]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic)}${t}${badge(k)}</button>`).join('');
   if (tab === 'pay' && !fin()) tab = 'sheet';
-  $('#main').innerHTML = demoBar('<button class="btn ghost sm" data-reset>重設示範資料</button>') + ({ sheet: viewSheet, quota: viewQuota, wait: viewWait, pay: viewPay, req: viewReq, qa: viewQa, set: viewSet }[tab])(st);
+  $('#main').innerHTML = (DEMO ? demoBar('<button class="btn ghost sm" data-reset>重設示範資料</button>') : '') + ({ sheet: viewSheet, quota: viewQuota, wait: viewWait, pay: viewPay, req: viewReq, qa: viewQa, set: viewSet }[tab])(st);
   drawDetail();
 }
 
@@ -223,8 +230,8 @@ function viewSet(st) {
     <table class="list"><thead><tr><th>項目</th><th>上限</th><th>主辦預留</th><th>報名費</th><th>每隊人數</th><th>隊名字數</th><th>每單位上限</th><th>每校正取</th></tr></thead><tbody>
     ${EVENTS.map(ev => { const c = s.events[ev]; const n = (k, v, w = 70) => `<input type="number" min="0" data-ev="${ev}|${k}" value="${v ?? ''}" style="width:${w}px">`; return `<tr><td><b>${ev}</b></td><td>${n('quota', c.quota)}</td><td>${n('reserved', c.reserved)}</td><td>${n('fee', c.fee, 90)}</td><td>${KIND[ev] === 'team' ? `${n('min', c.min, 56)} ～ ${n('max', c.max, 56)} 人` : ''}</td><td>${ev === '社團' ? `${n('nameMax', c.nameMax, 56)} 字` : ''}</td><td>${KIND[ev] !== 'team' ? `${n('perUnit', c.perUnit, 56)} ${UNIT_WORD[KIND[ev]]}` : ''}</td><td>${KIND[ev] !== 'team' ? `${n('perUnitOk', c.perUnitOk, 56)} ${UNIT_WORD[KIND[ev]]}` : ''}</td></tr>`; }).join('')}</tbody></table>
     <div class="grid4"><label>不受每校正取限制的單位${f('hostUnit', s.hostUnit, 'text', 160)}</label></div>
-    <h3>管理權限</h3><div class="grid4"><label>管理員帳號<textarea data-s="admins" rows="3">${esc(s.admins.join('\n'))}</textarea></label><label>總召、總務帳號<textarea data-s="finance" rows="3">${esc(s.finance.join('\n'))}</textarea></label></div>
-    <div class="row" style="margin-top:12px"><button class="btn ghost" data-archive>${icon('download')}把今年設定存到往年紀錄</button><span class="spacer"></span><button class="btn" data-save>${icon('check')}儲存設定</button></div></div>
+    <h3>管理權限</h3><div class="grid4">${DEMO ? `<label>管理員帳號<textarea data-s="admins" rows="3">${esc((s.admins || []).join('\n'))}</textarea></label>` : '<p class="small muted">管理員帳號在首頁加入</p>'}<label>總召、總務帳號<textarea data-s="finance" rows="3">${esc(s.finance.join('\n'))}</textarea></label></div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" data-archive>${icon('download')}把今年設定存到往年紀錄</button>${DEMO ? '' : '<button class="btn ghost danger" data-wipe>清除全部報名資料</button>'}<span class="spacer"></span><button class="btn" data-save>${icon('check')}儲存設定</button></div></div>
     ${showHist ? histModal(s) : ''}`;
 }
 /** 期程時間軸：區間畫成一段，單一時間點畫成一點，比賽日畫成黃色 */
@@ -254,7 +261,8 @@ function saveSet() {
     s.timeline = Object.fromEntries($$('[data-tl]').map(i => [i.dataset.tl, i.value]));
     s.parkingPrice = Number(v('parkingPrice')) || 0; s.payDays = Number(v('payDays')) || 3; s.basis = v('basis'); s.hostUnit = v('hostUnit');
     s.bank = { name: v('bankName'), code: v('bankCode'), account: v('bankAcc') };
-    s.admins = v('admins').split(/\s+/).filter(Boolean); s.finance = v('finance').split(/\s+/).filter(Boolean);
+    if (DEMO) s.admins = v('admins').split(/\s+/).filter(Boolean);
+    s.finance = v('finance').split(/\s+/).filter(Boolean);
     $$('[data-ev]').forEach(inp => { const [ev, k] = inp.dataset.ev.split('|'); s.events[ev][k] = Number(inp.value) || 0; });
   });
   toast('已儲存設定');
@@ -294,8 +302,11 @@ document.addEventListener('click', ev => {
   if (th) { const k = th.dataset.sort; if (sheet.sort === k) sheet.dir = -sheet.dir; else { sheet.sort = k; sheet.dir = 1; } render(); return; }
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset, st = getState();
-  if (d.tab) { tab = d.tab; qaDraft = null; render(); }
-  else if ('reset' in d) { if (confirm('重設示範資料？')) { resetDemo(); toast('已重設示範資料'); } }
+  if ('glogin' in d) signIn();
+  else if ('gout' in d) signOut();
+  else if (d.tab) { tab = d.tab; qaDraft = null; render(); }
+  else if ('wipe' in d) { const n = Object.keys(st.regs).length; if (prompt(`清除全部 ${n} 筆報名資料（設定保留），無法復原。確定請輸入「清除」`) !== '清除') return; wipeRegs().then(() => toast('已清除')).catch(err => toast(`清除失敗：${err.message}`)); }
+  else if ('reset' in d && DEMO) { if (confirm('重設示範資料？')) { resetDemo(); toast('已重設示範資料'); } }
   else if ('close' in d) { detail = null; drawDetail(); }
   else if (d.sheet) { sheet.name = d.sheet; sheet.ev = ''; sheet.st = ''; sheet.sort = null; render(); }
   else if (d.fev !== undefined) { sheet.ev = d.fev; render(); }
@@ -339,5 +350,6 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && detail) 
 // 有人在打字（設定、備註）時，其他分頁的更新先不重畫
 document.addEventListener('input', ev => { if (tab === 'qa' && ev.target.closest('[data-qi], [data-qfb]')) saveQa(); });
 document.addEventListener('change', ev => { if (tab === 'qa' && ev.target.matches('[data-qmail]')) saveQa(true); });
+onUser(() => render());
 subscribe(() => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.id !== 'sq') return; render(); });
 render();

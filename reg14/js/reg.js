@@ -1,11 +1,13 @@
 // 參賽者系統原型：報名者頁面，分頁【賽務資訊】【報名】【紀錄】【Q&A】；手機分頁在下方，電腦用選單
 import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, feeOf, payState, paidSum, leadOf, batchRegs, mine, entryName, nameWidth, fmtMoney, fmtTime, fmtDT, norm, uid, splitNames, splitPairs } from './model.js';
-import { getState, update, subscribe, resetDemo } from './store.js';
+import { getState, update, subscribe, resetDemo, DEMO, onUser, signIn, signOut } from './store.js';
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
 
 const ME_KEY = 'jdb-reg14-me';
-let me = (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch (e) { return ''; } })();
+// 示範模式輸入信箱代替登入；連資料庫時是 Google 登入的帳號
+let me = DEMO ? (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch (e) { return ''; } })() : '';
+let authReady = DEMO;
 let tab = '';       // info 賽務資訊 / reg 報名 / rec 紀錄 / qa Q&A
 let view = '';      // 報名分頁：wiz 新增報名；紀錄分頁：edit 修改名單
 let focus = '';     // 報名分頁：剛送出、要回報匯款的那一筆
@@ -25,6 +27,7 @@ const NOTE_LABEL = '<span>備註<span class="hint">（若需收據請備註抬�
 
 function render() {
   const st = getState(), s = st.settings;
+  if (!authReady || (!DEMO && me && !st.loaded)) { $('#top').innerHTML = header(s, '報名系統'); $('#main').innerHTML = '<div class="panel"><p class="muted">讀取中。</p></div>'; return; }
   if (!tab) tab = me ? (mine(st, me).length ? 'rec' : 'reg') : 'reg';
   const nav = TABS.map(([k, t, ic]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic)}${t}</button>`).join('');
   $('#top').innerHTML = header(s, '報名系統', `${me ? `<span class="who">${icon('user')}<span>${esc(me)}</span></span><button class="btn ghost sm" data-out>登出</button>` : ''}<span class="hwrap"><button class="btn ghost sm hamb" data-menu aria-label="選單" title="選單">${icon('menu')}</button>${menuOpen ? `<div class="hmenu">${nav}</div>` : ''}</span>`);
@@ -35,11 +38,12 @@ function render() {
   else if (tab === 'reg') body = view === 'wiz' ? wizView(st) : regHome(st);
   else body = view === 'edit' ? editView(st) : recView(st);
   const rep = me && mine(st, me).some(r => leadOf(st, r) === r && ['reported', 'mismatch'].includes(payState(st, r)));
-  $('#main').innerHTML = demoBar(me ? `${rep ? '<button class="btn ghost sm" data-simrecv>模擬總務確認收到</button>' : ''}<button class="btn ghost sm" data-reset>重設示範資料</button>` : '') + body + `<nav id="tabs" class="tabs ptabs">${nav}</nav>`;
+  $('#main').innerHTML = (DEMO ? demoBar(me ? `${rep ? '<button class="btn ghost sm" data-simrecv>模擬總務確認收到</button>' : ''}<button class="btn ghost sm" data-reset>重設示範資料</button>` : '') : '') + body + `<nav id="tabs" class="tabs ptabs">${nav}</nav>`;
 }
 
 // ---------------- 登入 ----------------
 function loginView() {
+  if (!DEMO) return `<div class="panel narrow center"><h2>交大盃報名系統</h2><p class="small">請用 Google 帳號登入，之後修改名單、回報匯款都用同一個帳號。</p><button class="btn" data-glogin>以 Google 帳號登入</button></div>`;
   return `<div class="panel narrow center"><h2>交大盃報名系統</h2>
     <p class="small">示範模式沒有真的 Google 登入，請輸入任一信箱代替；輸入 <b>contact1@example.com</b> 可以看到已經報名的單位。</p>
     <div class="row" style="justify-content:center"><input id="me" type="email" placeholder="你的 Google 帳號信箱" style="width:min(320px,100%)"><button class="btn" data-login>登入</button></div></div>`;
@@ -131,10 +135,10 @@ function recCard(st, l, ph) {
       ${roster(r.entries.filter(e => e.status !== 'out'), e => stTag(st, e))}</div>`).join('')}
     <div class="row small foot">停車證<button class="btn ghost sm" data-park="${l.id}|-1" ${l.parking ? '' : 'disabled'}>－</button><b>${l.parking || 0}</b> 張<button class="btn ghost sm" data-park="${l.id}|1">＋</button><span class="muted">${parkNote(s)}</span></div>
     ${l.note ? `<p class="small" style="margin:6px 0 0"><span class="muted">備註</span>　${esc(l.note)}</p>` : ''}</div>` : '';
-  const owner = norm(l.contact.email) === norm(me), eds = l.editors || [], logs = regs.flatMap(r => r.log).sort((a, b) => b.ts - a.ts);
+  const owner = norm(l.owner || l.contact.email) === norm(me), eds = l.editors || [], logs = regs.flatMap(r => r.log).sort((a, b) => b.ts - a.ts);
   const more = open.has(l.id) ? `<div class="sub cols"><div><h3>${icon('user')}共同管理</h3><p class="small muted" style="margin:0 0 6px">可以一起修改名單、回報匯款、填線上點單。</p>
       <div class="chips">${eds.map(m => `<span class="chip">${esc(m)}${owner ? `<button class="x" data-ed-del="${l.id}|${esc(m)}" aria-label="移除">${icon('close')}</button>` : ''}</span>`).join('') || '<span class="small muted">尚未加入</span>'}</div>
-      <div class="row" style="margin-top:6px"><input type="email" placeholder="對方的 Google 帳號信箱" data-ed-new="${l.id}" style="flex:1;min-width:180px"><button class="btn ghost sm px" data-ed-add="${l.id}" aria-label="加入" title="加入">${icon('plus')}</button></div></div>
+      ${owner ? `<div class="row" style="margin-top:6px"><input type="email" placeholder="對方的 Google 帳號信箱" data-ed-new="${l.id}" style="flex:1;min-width:180px"><button class="btn ghost sm px" data-ed-add="${l.id}" aria-label="加入" title="加入">${icon('plus')}</button></div>` : ''}</div>
       <div><h3>${icon('list')}修改紀錄</h3><div class="small log">${logs.map(x => `<div>${fmtTime(x.ts)}　${esc(x.by)}　${esc(x.text)}</div>`).join('')}</div></div></div>` : '';
   return `<div class="panel bill"><div class="row" style="margin-bottom:10px">${regs.map(r => `<span class="gtag">${GROUPS[r.group].name}</span>`).join('')}<span class="small muted">${fmtTime(l.createdAt)} 送出</span></div>
     ${payBox(st, l)}
@@ -368,8 +372,10 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if ('login' in d) { const v = $('#me').value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { toast('請輸入信箱'); return; } me = v; try { localStorage.setItem(ME_KEY, me); } catch (e) { /* 無痕 */ } afterLogin(); render(); }
+  else if ('glogin' in d) signIn();
+  else if ('out' in d && !DEMO) { signOut(); view = ''; focus = ''; wiz = null; edit = null; tab = 'reg'; }
   else if ('out' in d) { me = ''; try { localStorage.removeItem(ME_KEY); } catch (e) { /* 無痕 */ } view = ''; focus = ''; wiz = null; edit = null; tab = 'reg'; render(); }
-  else if ('reset' in d) { if (confirm('重設示範資料？你在示範模式輸入的內容會清掉。')) { resetDemo(); view = ''; focus = ''; wiz = null; edit = null; toast('已重設示範資料'); } }
+  else if ('reset' in d && DEMO) { if (confirm('重設示範資料？你在示範模式輸入的內容會清掉。')) { resetDemo(); view = ''; focus = ''; wiz = null; edit = null; toast('已重設示範資料'); } }
   else if (d.tab) go(d.tab);
   else if ('menu' in d) { menuOpen = !menuOpen; render(); }
   else if (d.ent) { showEnt.has(d.ent) ? showEnt.delete(d.ent) : showEnt.add(d.ent); render(); }
@@ -382,7 +388,7 @@ document.addEventListener('click', ev => {
   else if ('wnone' in d) { wiz.step = 'review'; render(); scrollTo(0, 0); }
   else if ('wcancel' in d) { wiz = null; view = ''; render(); }
   else if (d.payagain) { payOpen.add(d.payagain); render(); }
-  else if ('simrecv' in d) { update(n => mine(n, me).forEach(r => { if (leadOf(n, r) === r && ['reported', 'mismatch'].includes(payState(n, r))) { r.fin = { state: 'received', at: Date.now(), by: 'finance@example.com' }; r.log.push({ ts: Date.now(), by: 'finance@example.com', text: '總務確認已收到款項' }); } })); toast('已模擬總務確認收到款項'); }
+  else if ('simrecv' in d && DEMO) { update(n => mine(n, me).forEach(r => { if (leadOf(n, r) === r && ['reported', 'mismatch'].includes(payState(n, r))) { r.fin = { state: 'received', at: Date.now(), by: 'finance@example.com' }; r.log.push({ ts: Date.now(), by: 'finance@example.com', text: '總務確認已收到款項' }); } })); toast('已模擬總務確認收到款項'); }
   else if (d.wgo) { wiz.step = d.wgo; render(); scrollTo(0, 0); }
   else if (d.wedit) { const i = Number(d.wedit), g = wiz.groups[i]; wiz.cur = { ...g, entries: JSON.parse(JSON.stringify(g.entries)) }; wiz.curIdx = i; wiz.step = 'fill'; render(); scrollTo(0, 0); }
   else if (d.wdel) { if (confirm('刪除這個組別的報名內容？')) { wiz.groups.splice(Number(d.wdel), 1); wiz.step = wiz.groups.length ? 'review' : 'pick'; render(); } }
@@ -395,12 +401,12 @@ document.addEventListener('click', ev => {
   else if (d.paste) { const g = cur(); readGroup(g); pasteOpen.has(d.paste) ? pasteOpen.delete(d.paste) : pasteOpen.set(d.paste, ''); render(); const t = $(`[data-ptext="${CSS.escape(d.paste)}"]`); if (t) t.focus(); }
   else if (d.parse) { const g = cur(); readGroup(g); parsePaste(g, d.parse); render(); }
   else if (d.addMem) { const g = cur(); readGroup(g); const e = g.entries.find(x => x.id === d.addMem); e.members.push(''); render(); const box = $(`[data-eid="${d.addMem}"]`); const ins = $$('[data-f^="m"]', box); ins[ins.length - 1].focus(); }
-  else if (d.park) { const [rid, k] = d.park.split('|'); update(n => { const r = n.regs[rid]; const v = Math.max(0, (r.parking || 0) + Number(k)); r.log.push({ ts: Date.now(), by: me, text: `停車證 ${r.parking || 0} 張改為 ${v} 張` }); r.parking = v; if (r.fin && r.fin.state === 'received') r.fin = { ...r.fin, state: 'mismatch', note: '停車證張數變更，請補匯差額' }; }); }
+  else if (d.park) { const [rid, k] = d.park.split('|'); update(n => { const r = n.regs[rid]; const v = Math.max(0, (r.parking || 0) + Number(k)); r.log.push({ ts: Date.now(), by: me, text: `停車證 ${r.parking || 0} 張改為 ${v} 張` }); r.parking = v; }); }
   else if (d.pay) {
     const rid = d.pay, a = Number($(`[data-pa="${rid}"]`).value), t = $(`[data-pt="${rid}"]`).value, l5 = $(`[data-pl="${rid}"]`).value.trim();
     if (!a || !t || !/^\d{5}$/.test(l5)) { toast('請填寫匯款金額、匯款時間與帳號末五碼'); return; }
     payOpen.delete(rid);
-    update(n => { const r = n.regs[rid]; r.pays.push({ amount: a, time: t, last5: l5, ts: Date.now() }); if (r.fin && r.fin.state === 'mismatch') r.fin = { ...r.fin, state: '' }; r.log.push({ ts: Date.now(), by: me, text: `回報匯款 ${a} 元` }); });
+    update(n => { const r = n.regs[rid]; r.pays.push({ amount: a, time: t, last5: l5, ts: Date.now() }); r.log.push({ ts: Date.now(), by: me, text: `回報匯款 ${a} 元` }); });
     toast('已回報匯款，等待總務對帳');
   }
   else if (d.edAdd) { const inp = $(`[data-ed-new="${d.edAdd}"]`), v = inp.value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { toast('請輸入信箱'); return; } update(n => { batchRegs(n, n.regs[d.edAdd]).forEach((r, i) => { if (!r.editors.some(x => norm(x) === norm(v))) { r.editors.push(v); if (!i) r.log.push({ ts: Date.now(), by: me, text: `加入共同管理 ${v}` }); } }); }); }
@@ -427,3 +433,5 @@ document.addEventListener('keydown', ev => {
 subscribe(() => { if (!view && tab !== 'qa') render(); });
 if (me) afterLogin();
 render();
+// 連資料庫：登入狀態改變時重新整理畫面
+if (!DEMO) onUser(u => { const was = me; authReady = u.ready; me = u.email || ''; if (me && me !== was) { view = ''; focus = ''; wiz = null; edit = null; tab = ''; } render(); });
