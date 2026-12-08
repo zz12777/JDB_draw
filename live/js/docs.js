@@ -102,9 +102,9 @@ function matchSlips(D, ev) {
   const slips = list.map(m => `<div class="s"><div class="ev">${esc(EVENT_FULL[m.ev] || m.ev)}</div><div class="no">${esc(m.no)}</div><div class="ln">第<i></i>桌</div></div>`);
   openPrint(`場次小紙條 ${ev || '全部'}`, SLIP_STYLE, sheets(slips));
 }
-/** 拆桌：手寫項目、場次、點次；圈起來的是紀錄區要點的桌，箭頭後是要去的桌 */
+/** 拆桌：手寫項目、場次、點次；「原本」寫這場原來的桌次，圈圈寫要去的桌（例：原本 3、4 桌 → 去 ⑤） */
 function splitSlips() {
-  const one = '<div class="s"><div class="ln">項目<i></i>場次<i></i></div><div class="ln">第<i style="flex:0 0 8mm"></i>點</div><div class="ln">紀錄 <span class="ring"></span> → 去<i></i>桌</div></div>';
+  const one = '<div class="s"><div class="ln">項目<i></i>場次<i></i></div><div class="ln">第<i style="flex:0 0 8mm"></i>點</div><div class="ln">原本<i></i>桌 → 去 <span class="ring"></span></div></div>';
   openPrint('拆桌小紙條', SLIP_STYLE, sheets(Array(32).fill(one)));
 }
 
