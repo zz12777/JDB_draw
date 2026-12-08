@@ -819,3 +819,5 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .docs .docrow:last-child { border-bottom: 0; }
 .docs .docrow > .icon { color: var(--blue); }
 .docs .docrow select { padding: 3px 6px; }
+
+.docs input.chg { background: #fff6d6; border-color: var(--yellow); }
