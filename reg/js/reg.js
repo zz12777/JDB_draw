@@ -4,7 +4,7 @@ import { getState, update, subscribe, resetDemo, DEMO, onUser, signIn, signOut }
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
 
-const ME_KEY = 'jdb-reg14-me';
+const ME_KEY = 'jdb-reg-me';
 // 示範模式輸入信箱代替登入；連資料庫時是 Google 登入的帳號
 let me = DEMO ? (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch (e) { return ''; } })() : '';
 let authReady = DEMO;
@@ -19,6 +19,7 @@ const open = new Set();   // 紀錄：展開「共同管理與修改紀錄」
 const showEnt = new Set(); // 紀錄：展開「報名內容」
 const pasteOpen = new Map(); // 貼上名單：key（隊伍 id 或 ev:項目）→ 貼上的文字
 const payOpen = new Set(); // 已回報後再回報一筆
+const payDraft = {}; // 匯款回報填到一半：別人的報名有變動、畫面重畫時保留
 let qaQ = '';
 const qaShow = new Set();
 const TABS = [['info', '賽務資訊', 'info'], ['reg', '報名', 'edit'], ['rec', '紀錄', 'list'], ['qa', 'Q&A', 'help']];
@@ -113,7 +114,7 @@ function payBox(st, l) {
   const items = f.items.filter(x => x.label !== '停車證').map(x => `${x.label} ${x.n} ${x.unit}`).join('、') || '無';
   const park = f.items.find(x => x.label === '停車證');
   const acct = `${esc(s.bank.name)}（${esc(s.bank.code)}）<b>${esc(s.bank.account)}</b>`;
-  const form = `<div class="payform"><label>匯款金額<input type="number" min="1" data-pa="${l.id}" value="${ps === 'none' ? f.total : Math.max(0, f.total - paid) || ''}"></label><label>匯款時間<input type="datetime-local" data-pt="${l.id}"></label><label>帳號末五碼<input inputmode="numeric" maxlength="5" data-pl="${l.id}"></label><button class="btn" data-pay="${l.id}">送出匯款回報</button></div>`;
+  const form = `<div class="payform"><label>匯款金額<input type="number" min="1" data-pa="${l.id}" value="${payDraft[`pa${l.id}`] ?? (ps === 'none' ? f.total : Math.max(0, f.total - paid) || '')}"></label><label>匯款時間<input type="datetime-local" data-pt="${l.id}" value="${esc(payDraft[`pt${l.id}`] || '')}"></label><label>帳號末五碼<input inputmode="numeric" maxlength="5" data-pl="${l.id}" value="${esc(payDraft[`pl${l.id}`] || '')}"></label><button class="btn" data-pay="${l.id}">送出匯款回報</button></div>`;
   let body;
   if (ps === 'received') body = `<p class="okmsg">${icon('check')}款項已收到，報名成功</p>${kv([['已匯款', fmtMoney(paid)], ['成功報名項目', items], park && ['停車證', `${park.n} 張`]])}`;
   else if (ps === 'reported' && !payOpen.has(l.id)) body = `${kv([['已回報匯款', fmtMoney(paid)], ['成功報名項目', items], park && ['停車證', `${park.n} 張`]])}<p class="small" style="margin:8px 0 0">等待大會確認款項。<button class="lnk sm" data-payagain="${l.id}">再回報一筆</button></p>`;
@@ -410,6 +411,7 @@ document.addEventListener('click', ev => {
     const rid = d.pay, a = Number($(`[data-pa="${rid}"]`).value), t = $(`[data-pt="${rid}"]`).value, l5 = $(`[data-pl="${rid}"]`).value.trim();
     if (!a || !t || !/^\d{5}$/.test(l5)) { toast('請填寫匯款金額、匯款時間與帳號末五碼'); return; }
     payOpen.delete(rid);
+    ['pa', 'pt', 'pl'].forEach(k => delete payDraft[k + rid]);
     update(n => { const r = n.regs[rid]; r.pays.push({ amount: a, time: t, last5: l5, ts: Date.now() }); r.log.push({ ts: Date.now(), by: me, text: `回報匯款 ${a} 元` }); });
     toast('已回報匯款，等待總務對帳');
   }
@@ -419,6 +421,7 @@ document.addEventListener('click', ev => {
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'qaq') { qaQ = ev.target.value; $('.qal').innerHTML = qaItems(getState().settings); }
+  const pk = ['pa', 'pt', 'pl'].find(k => ev.target.dataset && ev.target.dataset[k]); if (pk) payDraft[pk + ev.target.dataset[pk]] = ev.target.value;
   if (ev.target.matches('[data-ptext]')) pasteOpen.set(ev.target.dataset.ptext, ev.target.value);
   if (ev.target.matches('[data-wnote]') && wiz) wiz.note = ev.target.value;
   if (ev.target.matches('[data-enote]') && edit) edit.note = ev.target.value;
@@ -434,7 +437,8 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && /^m\d+$/.test(ev.target.dataset.f || '')) { ev.preventDefault(); const box = ev.target.closest('[data-eid]'); const ins = $$('[data-f^="m"]', box); const i = ins.indexOf(ev.target); if (ins[i + 1]) ins[i + 1].focus(); else { const add = $('[data-add-mem]', box); if (add) add.click(); } }
 });
 // 填表時不要被其他分頁的資料更新重畫打斷
-subscribe(() => { if (!view && tab !== 'qa') render(); });
+// 有人在打字時先不重畫（其他人報名也會觸發更新）
+subscribe(() => { if (view || tab === 'qa') return; const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; render(); });
 if (me) afterLogin();
 render();
 // 連資料庫：登入狀態改變時重新整理畫面

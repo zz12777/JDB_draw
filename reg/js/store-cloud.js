@@ -1,14 +1,14 @@
 // 參賽者系統：連資料庫（Firebase）。
-// 資料分成四塊（都在 r14 底下），讓資料庫規則能分開把關：
+// 資料分成四塊（都在 reg/屆別 底下，屆別見 config.js 的 REG_ROOT），讓資料庫規則能分開把關：
 //   pub/報名id   公開的摘要：組別、單位、各項目的送出時間與狀態、首次匯款回報時間（算名額、候補用，沒有姓名與聯絡方式）
 //   priv/報名id  只有本人、共同管理者與管理員看得到：聯絡人、名單、匯款回報、備註、修改紀錄
 //   acl/報名id   誰能管理這筆報名（擁有者 o、共同管理 e）
 //   mine/信箱    每個帳號能管理哪些報名
 // 時間一律用資料庫的伺服器時間，報名先後無法從瀏覽器竄改。
-import { FIREBASE, ADMINS } from '../../live/js/config.js';
+import { FIREBASE, ADMINS, REG_ROOT } from '../../live/js/config.js';
 import { defaultSettings, norm } from './model.js';
 
-const ED = 'r14';
+const ED = `reg/${REG_ROOT}`;
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const [{ initializeApp }, db, au] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-database.js`), import(`${SDK}firebase-auth.js`)]);
 const app = initializeApp(FIREBASE, 'reg');
@@ -69,7 +69,9 @@ function assemble() {
   state = { settings, regs, loaded: true };
 }
 let timer = null;
-const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { assemble(); emit(); }, 30); };
+let lastJson = '';
+// 組回來的資料沒變就不通知畫面重畫
+const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { assemble(); const j = JSON.stringify(state); if (j === lastJson) return; lastJson = j; emit(); }, 30); };
 
 // ---------------- 讀取 ----------------
 db.onValue(R('settings'), s => { raw.settings = s.val(); refresh(); });

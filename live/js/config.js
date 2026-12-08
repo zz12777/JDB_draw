@@ -10,6 +10,8 @@ export const FIREBASE = {
 };
 /** 每一屆用不同的資料夾，隔年改這裡即可重新開始 */
 export const ROOT = 't13';
+/** 報名系統這一屆的資料位置（資料庫 reg/這個值）；換屆改這裡，舊一屆的報名資料會保留 */
+export const REG_ROOT = 'r14';
 /** 可登入大會台的帳號（實際權限以資料庫規則為準，這裡只用來顯示提示） */
 export const ADMINS = ['nctugtt@gmail.com', 'nctuttc@gmail.com'];
 /** 公開頁每隔幾秒更新一次 */

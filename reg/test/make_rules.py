@@ -1,4 +1,4 @@
-# 產生 live/database.rules.json 裡 r14（報名系統）的規則：python3 make_rules.py ../../live/database.rules.json
+# 產生 live/database.rules.json 裡 reg（報名系統）的規則：python3 make_rules.py ../../live/database.rules.json
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p))
@@ -6,9 +6,9 @@ A = "auth != null && auth.token.email_verified == true && ((auth.token.email == 
 V = "auth != null && auth.token.email_verified == true"
 ME = "auth.token.email.toLowerCase().replace('.', ',')"
 ACL = lambda base: f"{base}.child('acl').child($rid)"
-MEMBER = f"root.child('r14').child('acl').child($rid).child({ME}).exists()"
+MEMBER = f"root.child('reg').child($ed).child('acl').child($rid).child({ME}).exists()"
 OWNER_NEW = f"newData.parent().parent().child('acl').child($rid).child({ME}).child('r').val() == 'o'"
-TL = lambda k: f"root.child('r14').child('tl').child('{k}').val()"
+TL = lambda k: f"root.child('reg').child($ed).child('tl').child('{k}').val()"
 OPEN = f"({TL('open')} <= now && now <= {TL('close')})"
 EDIT = f"({TL('open')} <= now && now <= {TL('edit')})"
 S = lambda n: f"newData.isString() && newData.val().length <= {n}"
@@ -22,7 +22,7 @@ r14 = {
   "mine": {".read": A, ".write": A, "$key": {
     ".read": f"{V} && $key == {ME}",
     "$rid": {
-      ".write": f"{V} && (({A}) || ($key == {ME} && newData.parent().parent().parent().child('acl').child($rid).child($key).exists()) || root.child('r14').child('acl').child($rid).child({ME}).child('r').val() == 'o' || ($key == {ME} && !newData.exists()))",
+      ".write": f"{V} && (({A}) || ($key == {ME} && newData.parent().parent().parent().child('acl').child($rid).child($key).exists()) || root.child('reg').child($ed).child('acl').child($rid).child({ME}).child('r').val() == 'o' || ($key == {ME} && !newData.exists()))",
       ".validate": "newData.val() == true"}}},
   "acl": {".read": A, ".write": A, "$rid": {
     ".read": f"{V} && data.child({ME}).exists()",
@@ -36,7 +36,7 @@ r14 = {
     ".validate": "newData.hasChildren(['g', 'u', 'by', 'c'])",
     "g": {".validate": f"newData.isString() && newData.val().matches(/^(M|W|S)$/) && ({imm()})"},
     "u": {".validate": f"{S(30)} && newData.val().length >= 1 && ({imm()})"},
-    "by": {".validate": f"{S(20)} && ({imm()}) && (newData.val() == $rid || root.child('r14').child('acl').child(newData.val()).child({ME}).child('r').val() == 'o' || newData.parent().parent().parent().child('acl').child(newData.val()).child({ME}).child('r').val() == 'o' || ({A}))"},
+    "by": {".validate": f"{S(20)} && ({imm()}) && (newData.val() == $rid || root.child('reg').child($ed).child('acl').child(newData.val()).child({ME}).child('r').val() == 'o' || newData.parent().parent().parent().child('acl').child(newData.val()).child({ME}).child('r').val() == 'o' || ({A}))"},
     "c": {".validate": f"newData.isNumber() && (data.exists() ? (newData.val() == data.val() || ({A})) : (newData.val() == now || ({A})))"},
     "pay": {".write": f"{V} && {MEMBER} && !data.exists()", ".validate": f"newData.isNumber() && (newData.val() == now || ({A}))"},
     "fin": {".validate": "newData.hasChildren(['s'])",
@@ -78,5 +78,7 @@ r14 = {
     "finNote": {".validate": S(300)}, "finBy": {".validate": S(100)},
     "$o": {".validate": False}}},
 }
-d['rules']['r14'] = r14
+d['rules'].pop('r14', None)
+# 每一屆的報名資料放在 reg/屆別（例 reg/r14），換屆只要改 live/js/config.js 的 REG_ROOT，規則不用改
+d['rules']['reg'] = {"$ed": r14}
 open(p, 'w').write(json.dumps(d, ensure_ascii=False, indent=2) + "\n")

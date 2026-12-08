@@ -3,7 +3,7 @@ import { GROUPS, EVENTS, KIND, UNIT_WORD, STATUS_TEXT, PAY_TEXT, TL_LABEL, phase
 import { getState, update, subscribe, resetDemo, DEMO, getUser, onUser, signIn, signOut, wipeRegs } from './store.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
 
-const ROLE_KEY = 'jdb-reg14-role';
+const ROLE_KEY = 'jdb-reg-role';
 let role = (() => { try { return localStorage.getItem(ROLE_KEY) || 'finance'; } catch (e) { return 'finance'; } })(); // admin | finance（總召、總務）
 let tab = 'sheet';
 const sheet = { name: 'team', q: '', ev: '', st: '', sort: null, dir: 1 };
