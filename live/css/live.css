@@ -98,7 +98,7 @@ input:focus, select:focus { outline: 2px solid var(--blue-2); outline-offset: -1
 .mc .sd.win .nm { font-weight: 700; color: var(--ink); }
 .mc .sd .sc { font-weight: 700; width: 16px; text-align: right; }
 .mc .ft { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 13px; flex-wrap: wrap; }
-.mc .ft input.tb { width: 74px; padding: 2px 6px; }
+.mc .ft input.tb { width: 74px; max-width: 100%; padding: 2px 6px; box-sizing: content-box; }
 .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); flex: none; }
 .dot.on { background: var(--blue); border-color: var(--blue); }
 .slip { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
@@ -775,7 +775,9 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
   table.drawt select { width: 100%; }
 }
 /* 球桌狀態：拆桌 */
-.wcell .wsplit { display: inline-block; align-self: flex-start; margin: 2px 0; font-size: 11px; font-weight: 700; color: #fff; background: var(--blue); border-radius: 999px; padding: 0 6px; }
+.wcell.split { position: relative; }
+.wcell .wsplit { position: absolute; top: 4px; right: 4px; display: inline-flex; color: var(--blue); }
+.wcell .wsplit .icon { width: 14px; height: 14px; }
 .wboard.hlon .wcell { opacity: .35; }
 .wboard.hlon .wcell.hl { opacity: 1; outline: 3px solid var(--blue); outline-offset: -3px; }
 /* 放大簽名 */
@@ -803,3 +805,5 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 #lzoom img { max-width: 100%; max-height: 100%; border-radius: 6px; }
 .ladd .lprev { max-width: min(100%, 320px); max-height: 320px; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 10px; }
 .lin { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+
+.lumask { flex: 1; letter-spacing: 4px; color: var(--muted); padding: 4px 0; }

@@ -6,6 +6,9 @@ export const $ = (sel, el = document) => el.querySelector(sel);
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 
 const ICONS = {
+  eye: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none"/><circle cx="8" cy="8" r="2" fill="none"/>',
+  eyeoff: '<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none"/><circle cx="8" cy="8" r="2" fill="none"/><path d="M2.5 13.5l11-11" fill="none"/>',
+  link: '<path d="M6.8 9.2l2.4-2.4M7.2 4.8l1.1-1.1a2.4 2.4 0 0 1 3.4 3.4l-1.1 1.1M8.8 11.2l-1.1 1.1a2.4 2.4 0 0 1-3.4-3.4l1.1-1.1" fill="none"/>',
   bag: '<path d="M3.5 5.5h9l-.8 8h-7.4z" fill="none"/><path d="M6 5.5V4.5a2 2 0 0 1 4 0v1" fill="none"/>',
   camera: '<path d="M2 5.5h3l1.2-1.8h3.6L11 5.5h3v7.5H2z" fill="none"/><circle cx="8" cy="9.2" r="2.3" fill="none"/>',
   trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none"/>',
@@ -165,7 +168,7 @@ export function deskBoard(state, d, opt = {}) {
     // 拆桌：標出同一場的其他桌，滑鼠移上去時同一場的桌子框起來、其他變淡
     const others = (m.tables || []).map(Number).filter(v => v !== t && d.tables.get(v) && d.tables.get(v).m.id === m.id);
     return `<button class="wcell busy ${others.length ? 'split' : ''} ${opt.alerts && opt.alerts.has(t) ? 'alert' : ''} ${m.status === 'reported' ? 'rep' : ''} ${x.idle ? 'idle' : ''}" ${pos} data-table="${t}" data-mid="${esc(m.id)}">
-      <span class="bn">${t}</span><span class="be">${esc(shortEv(m))}</span>${x.point != null ? `<span class="bpt">第${'一二三四五'[x.point]}點</span>` : ''}${others.length ? `<span class="wsplit">同場 ${others.join('、')}</span>` : ''}
+      <span class="bn">${t}</span><span class="be">${esc(shortEv(m))}</span>${x.point != null ? `<span class="bpt">第${'一二三四五'[x.point]}點</span>` : ''}${others.length ? `<span class="wsplit" title="同場 ${others.join('、')} 桌">${icon('link')}</span>` : ''}
       ${side(m.A)}${side(m.B)}<span class="wsc">${m.score[0]} : ${m.score[1]}</span>
       <span class="wx">${m.status === 'reported' ? '已打完' : x.idle ? '這桌的點已打完，可派其他場' : `${fmtTime(m.rec.start)} 開賽`}<br>裁判 ${esc(refOf(m, t)) || '未登記'}</span></button>`;
   };

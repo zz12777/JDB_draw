@@ -36,6 +36,10 @@ let refTab = 'avail', staffOpen = null, staffFixed = false;
 let rosterMiss = [], rosterGuess = [];
 
 let handSeen = null;
+/** 桌次欄寬度跟著內容變寬，多桌也看得到 */
+const tbW = v => `${Math.max(7, [...String(v)].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 2 : 1), 0) + 3)}ch`;
+document.addEventListener('input', ev => { if (ev.target.matches && ev.target.matches('input.tb')) ev.target.style.width = tbW(ev.target.value); });
+
 function render() {
   const s = getState();
   D = derive(withOnline(s));
@@ -92,7 +96,11 @@ function viewCtrl(s) {
   const calls = (s.calls || []).slice(-5).reverse();
   return `<div class="desk"><div>
     <div class="panel">
-      <div class="row"><div class="pills">${byPill(D.events).map(x => `<button class="${x.name === curEv ? 'on' : ''}" data-ev="${x.name}">${x.name}</button>`).join('')}</div></div>
+      <div class="row"><div class="pills">${byPill(D.events).map(x => `<button class="${x.name === curEv ? 'on' : ''}" data-ev="${x.name}">${x.name}</button>`).join('')}</div>${(() => {
+        // 整輪都完賽的輪次可以一次收起或展開
+        const n = e.rounds.filter(r => r.matches.length && r.matches.every(m => m.status === 'done')).length, dk = `${e.name}|done`;
+        return n ? `<span class="spacer"></span><button class="btn ghost sm" data-round="${esc(dk)}" aria-pressed="${roundOpen.has(dk)}">${icon(roundOpen.has(dk) ? 'chevup' : 'chevdown')}${roundOpen.has(dk) ? '收起已完賽' : `已完賽 ${n} 輪`}</button>` : '';
+      })()}</div>
       <button class="lgtoggle" data-lgopen aria-expanded="${legendOpen}"><span class="tri">${legendOpen ? '▾' : '▸'}</span>圖例說明</button>
       ${legendOpen ? `<div class="legend">
         <span><span class="chip">等待中</span>對手未定或前一輪未打完</span><span><span class="chip ready">可開賽</span>可以派桌</span><span><span class="chip playing">進行中</span>已派桌</span><span><span class="chip reported">已打完</span>裁判尚未按結束</span><span><span class="chip done">已完賽</span>灰底</span>
@@ -103,10 +111,11 @@ function viewCtrl(s) {
         // 整輪都完賽的輪次合成一顆「已完賽」按鈕，留空間給還沒打完的輪次
         const isDone = r => r.matches.length && r.matches.every(m => m.status === 'done');
         const dk = `${e.name}|done`, dopen = roundOpen.has(dk), anyDone = e.rounds.some(isDone);
-        const col = (r, first) => `<div class="round"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
-          ${first ? `<button class="btn ghost sm" data-round="${esc(dk)}" style="margin-bottom:8px">收起已完賽</button>` : ''}${r.matches.map(card).join('')}</div>`;
+        const col = r => `<div class="round"><h3><span>${esc(r.label)}${roundTime(s, r)}</span><span class="muted small">${r.matches.filter(m => m.status === 'done').length}/${r.matches.length}</span></h3>
+          ${r.matches.map(card).join('')}</div>`;
         const done = e.rounds.filter(isDone), rest = e.rounds.filter(r => !isDone(r));
-        return (anyDone ? (dopen ? done.map((r, i) => col(r, i === 0)).join('') : `<div class="round folded"><button class="rfold" data-round="${esc(dk)}">已完賽</button></div>`) : '') + rest.map(r => col(r, false)).join('');
+        if (!rest.length && !dopen) return '<p class="muted small">全部已完賽</p>';
+        return (anyDone && dopen ? done.map(col).join('') : '') + rest.map(col).join('');
       })()}</div>
     </div></div>
     <div class="side">
@@ -160,7 +169,8 @@ function handovers(s) {
   return out.sort((a, b) => b.ts - a.ts);
 }
 /** 香山的裁判前面加（香山），大會比較認得出來 */
-const xsName = (s, n) => `${orgOf(s, n) === '香山' ? '<span class="muted">（香山）</span>' : ''}${esc(n)}`;
+// 裁判姓名前面加上分組標籤：（香山）、（陽明）…；沒分組的不加
+const xsName = (s, n) => { const o = orgOf(s, n); return `${o && o !== '未分組' ? `<span class="muted">（${esc(o)}）</span>` : ''}${esc(n)}`; };
 function handPanel(s) {
   const l = handovers(s);
   if (!l.length) return '';
@@ -255,7 +265,8 @@ function card(m) {
     // 開打後點單已經用不到，不再顯示點單標籤
     const started = !!m.rec.start || m.status === 'done';
     const paper = !started && m.team && S && S.name && paperSet.has(`${m.ev}|${S.name}`);
-    const on = m.rec.olSrc && m.rec.olSrc[k];
+    // 線上送出的點單：派桌前（olSrc）或派桌時已寫進正式紀錄（luSrc，派桌後又取消也一樣）
+    const on = (m.rec.olSrc && m.rec.olSrc[k]) || (m.rec.luSrc && m.rec.luSrc[k] ? { ts: m.rec.luSrc[k] } : null);
     // 點單狀態：線上已送出（綠）、大會台已收紙本（藍）、線上編輯中（黃）；要用紙本的隊伍標「紙」並勾已發點單
     const st = !m.team || started ? '' : on ? `<span class="ltag ok" title="線上點單 ${fmtTime(on.ts)} 送出">已送出</span>`
       : m.lineupOk[k] ? '<span class="ltag got" title="大會台已輸入點單">已收</span>'
@@ -273,7 +284,7 @@ function card(m) {
     ${sideRow('a', m.A)}${sideRow('b', m.B)}
     ${staleReported(m) ? `<div class="stale"><span>已打完超過 15 分鐘，裁判還沒按結束</span><button class="btn sm yellow" data-finish="${esc(m.id)}">${icon('check')}完賽</button></div>` : ''}
     ${!m.tables.length && m.known && m.status !== 'done' ? (busy => (busy.length ? `<div class="busytag"><button class="busybtn" data-busyopen="${esc(m.id)}" aria-expanded="${busyOpen.has(m.id)}">${icon('alert')}提醒 ${busy.length}</button>${busyOpen.has(m.id) ? `<ul>${busy.map(b => `<li>${esc(b.text)}</li>`).join('')}</ul>` : ''}</div>` : ''))(busyOf(m)) : ''}
-    <div class="ft">桌次 <input class="tb" type="text" inputmode="numeric" value="${m.tables.join('、')}" data-tb="${esc(m.id)}" ${locked || !m.known ? 'disabled' : ''} placeholder="${m.team ? '可填多桌' : ''}">
+    <div class="ft">桌次 <input class="tb" type="text" inputmode="numeric" value="${m.tables.join('、')}" style="width:${tbW(m.tables.join('、'))}" data-tb="${esc(m.id)}" ${locked || !m.known ? 'disabled' : ''} placeholder="${m.team ? '可填多桌' : ''}">
       <span class="spacer"></span>
       ${m.team ? `<button class="btn ghost sm" data-lineup="${esc(m.id)}" ${m.known ? '' : 'disabled'}>${icon('list')}排點</button>` : ''}
       <button class="btn ghost sm" data-score="${esc(m.id)}" ${m.known || hasRec(m) ? '' : 'disabled'}>${icon('score')}成績</button></div>
@@ -556,6 +567,7 @@ function setTables(mid, text, force = false, busyOk = false) {
 // ---------------- 排點 ----------------
 // 排點紀錄：隊伍的線上紀錄（信箱）＋大會台的代填紀錄（暱稱），平常收合
 const luUnlock = {}, luLogOpen = {};
+const luHide = new Set(); // 排點視窗：遮住某一隊已填的點單（另一隊在大會台改自己的點單時不讓他看到）
 function luLogHtml(m, k, S) {
   const s = getState();
   const o = ((s.olu || {})[m.id] || {})[teamKey(m.ev, S.name)];
@@ -582,7 +594,11 @@ function lineupModal(m) {
     const inp = (i, j, v) => (roster.length
       ? `<select data-lu="${k}|${i}|${j}" ${dis} style="width:${j == null ? 100 : 48}%"><option value=""></option>${roster.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}${v && !roster.includes(v) ? `<option selected>${esc(v)}</option>` : ''}<option value="__other">其他（手動輸入）</option></select>`
       : `<input type="text" data-lu="${k}|${i}|${j}" value="${esc(v || '')}" ${dis} style="width:${j == null ? 100 : 48}%">`);
-    return `<div style="flex:1;min-width:260px"><h3>${esc(S.name)} ${m.rec.olSrc && m.rec.olSrc[k] ? `<span class="chip playing">線上點單 ${fmtTime(m.rec.olSrc[k].ts)} 送出</span>` : m.lineupOk[k] ? '<span class="chip playing">已收點單</span>' : draftLu(getState(), m, k) ? `<span class="chip warn">線上編輯中</span>` : '<span class="chip">尚未輸入</span>'}</h3>
+    const hk = `${m.id}|${k}`, has = l.some(x => (Array.isArray(x) ? x.some(Boolean) : x)), hid = has && luHide.has(hk);
+    const olTs = (m.rec.olSrc && m.rec.olSrc[k] && m.rec.olSrc[k].ts) || (m.rec.luSrc && m.rec.luSrc[k]);
+    const eye = has ? `<button class="btn ghost sm px" data-luhide="${esc(hk)}" aria-pressed="${hid}" aria-label="${hid ? '顯示' : '隱藏'}" title="${hid ? '顯示' : '隱藏'}">${icon(hid ? 'eyeoff' : 'eye')}</button>` : '';
+    if (hid) return `<div style="flex:1;min-width:260px"><h3 class="row" style="gap:6px">${esc(S.name)}${eye}</h3>${POINTS.map((p, i) => `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><span class="nowrap small muted" style="width:76px">第${'一二三四五'[i]}點 ${p.dbl ? '雙' : '單'}</span><span class="lumask">●●●●</span></div>`).join('')}</div>`;
+    return `<div style="flex:1;min-width:260px"><h3>${esc(S.name)} ${eye}${olTs ? `<span class="chip playing">線上點單 ${fmtTime(olTs)} 送出</span>` : m.lineupOk[k] ? '<span class="chip playing">已收點單</span>' : draftLu(getState(), m, k) ? `<span class="chip warn">線上編輯中</span>` : '<span class="chip">尚未輸入</span>'}</h3>
       ${m.rec.olSrc && m.rec.olSrc[k] && !m.rec.start ? `<div class="small" style="margin:-4px 0 6px"><button class="btn plain sm" data-lureturn="${esc(m.id)}|${k}">退回讓隊伍修改</button></div>` : ''}
       ${POINTS.map((p, i) => `<div class="row" style="margin-bottom:6px;flex-wrap:nowrap"><span class="nowrap small muted" style="width:76px">第${'一二三四五'[i]}點 ${p.dbl ? '雙' : '單'}</span>
         <span style="flex:1;display:flex;gap:4px">${p.dbl ? inp(i, 0, (l[i] || [])[0]) + inp(i, 1, (l[i] || [])[1]) : inp(i, null, l[i])}</span></div>`).join('')}
@@ -935,6 +951,7 @@ function noticeClick(d) {
     update(t => { const n = t.notices = t.notices || {}; n.add = (n.add || []).concat({ id: `own-${Date.now()}`, d: nday || 1, t: tm, kind: $('#nnew-k').value, text: tx }); });
     return true;
   }
+  if ('fprint' in d) { printFinal(s); return true; }
   if ('nprint' in d) {
     const html = noticesHtml(`${s.edition || ''}${s.title || '交大盃'} 大會注意事項時間表`, noticeList(s), dd => dayName(s, dd));
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
@@ -942,6 +959,19 @@ function noticeClick(d) {
     return true;
   }
   return false;
+}
+/** 決賽籤表列印：籤表與第一輪賽程開在新分頁，直接叫出列印（可另存 PDF） */
+function printFinal(s) {
+  const tree = document.querySelector('.treebox'), frt = document.querySelector('table.frt');
+  if (!tree) return;
+  const css = new URL('../css/live.css', import.meta.url).href;
+  const title = `${s.edition || ''}${s.title || '交大盃'} ${EVENT_FULL[curEv] || curEv} 決賽籤表`;
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(title)}</title><link rel="stylesheet" href="${css}">
+    <style>@page { size: A4 landscape; margin: 10mm; } body { background: #fff; padding: 12px; } h1 { font-size: 20px; margin: 0 0 8px; color: var(--blue); } h2 { font-size: 16px; margin: 14px 0 6px; }
+    .treebox { overflow: visible; } .treebox svg { width: 100%; height: auto; max-height: 150mm; } table.frt { page-break-inside: avoid; } .pb { page-break-before: always; }</style></head>
+    <body><h1>${esc(title)}</h1><div class="treebox">${tree.innerHTML}</div>${frt ? `<div class="pb"></div><h2>決賽第一輪賽程</h2>${frt.outerHTML}` : ''}
+    <script>addEventListener('load', () => setTimeout(() => print(), 400));<\/script></body></html>`;
+  window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
 }
 function noticeChange(t) {
   const id = t.dataset.nt || t.dataset.ntext;
@@ -1036,7 +1066,7 @@ function viewDraw(s) {
       ${g.table.all ? tieNote(g) : ''}${g.table.all ? '' : '<div class="muted">預賽尚未全部確認</div>'}</td>${cell(g, '冠')}${cell(g, '亞')}</tr>`).join('')}
     </tbody></table></div></div>
     <div class="panel"><div class="row"><h2 style="margin:0">決賽籤表</h2><span class="spacer"></span>
-      ${se.finalPub ? `<span class="small muted">${fmtTime(se.finalPub)} 已公開到即時賽程</span>${lock ? '' : '<button class="btn ghost sm" data-fpub="0">取消公開</button>'}`
+      ${se.finalPub ? `<span class="small muted">${fmtTime(se.finalPub)} 已公開到即時賽程</span><button class="btn ghost sm" data-fprint>${icon('print')}列印</button>${lock ? '' : '<button class="btn ghost sm" data-fpub="0">取消公開</button>'}`
         : `${drawDone(e, se) ? '' : '<span class="small muted">全部抽完後才能公開</span>'}<button class="btn sm" data-fpub="1" ${drawDone(e, se) ? '' : 'disabled'}>${icon('check')}確定並公開</button>`}</div>
     <div class="treebox" style="margin-top:10px">${bracketSvg(e.matches.filter(m => m.stage === 'F'), true, { pos: true }).svg}</div></div>
     <div class="panel"><h2>決賽第一輪賽程</h2><table class="list frt"><thead><tr><th>場次</th><th colspan="3">賽程</th></tr></thead><tbody>
@@ -1825,6 +1855,7 @@ document.addEventListener('click', async ev => {
   if ('glogopen' in d) { glogOpen = !glogOpen; drawModal(); return; }
   if ('desksign' in d && modal && modal.kind === 'score') { modal = { kind: 'dsign', mid: modal.mid }; drawModal(); return; }
   if ('signcancel' in d && modal) { modal = { kind: 'score', mid: modal.mid }; draft = {}; drawModal(); return; }
+  if (d.luhide) { luHide.has(d.luhide) ? luHide.delete(d.luhide) : luHide.add(d.luhide); drawModal(); return; }
   if ('dsigclear' in d) { const c = $('#dsig'); if (c && c._reset) c._reset(); return; }
   if ('dsigbig' in d) { bigPad($('#dsig')); return; }
   if (('dsigok' in d || 'dsigskip' in d) && modal && modal.kind === 'dsign') {
@@ -1996,6 +2027,7 @@ document.addEventListener('click', async ev => {
     delete draft[d.luClear];
     update(st => {
       const r = st.m[modal.mid]; if (r && r.lineup) { delete r.lineup[d.luClear]; if (!Object.keys(r.lineup).length) delete r.lineup; }
+      if (r && r.luSrc) { delete r.luSrc[d.luClear]; if (!Object.keys(r.luSrc).length) delete r.luSrc; }
       const x = (st.dlu || {})[modal.mid]; if (x) { delete x[d.luClear]; if (!Object.keys(x).length) delete st.dlu[modal.mid]; }
     });
     drawModal();

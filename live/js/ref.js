@@ -141,6 +141,7 @@ function viewMatch() {
   const pa = m.team ? lineName(lu.a, point) : an, pb = m.team ? lineName(lu.b, point) : bn;
   return `${askPanel}${head}<div class="panel">
     <div class="row"><h2 style="margin:0">${m.team ? `第${'一二三四五'[point]}點` : '各局比分'}</h2><span class="spacer"></span>${m.team ? '<button class="btn ghost sm" data-points>選擇其他點</button>' : ''}</div>
+    ${m.team && m.result.winner && !m.result.pts[point].winner ? `<div class="alertbox" style="margin-top:8px">${esc(sideText(m.result.winner === 'a' ? m.A : m.B, true))} 已獲勝，${m.stage === 'P' ? '預賽這一點仍要打完' : '打完這一局即可按「本場結束」'}</div>` : ''}
     <div class="gamerow small muted" style="margin-top:8px"><span></span><span class="gname" data-gn="a">${two(pa)}</span><span class="gname" data-gn="b">${two(pb)}</span><span></span></div>
     ${(() => { const sv = (m.team ? ((m.rec.pts || [])[point] || {}).sv : m.rec.sv) || {}; const ck = (k, sd, on) => `<label class="ckc"><input type="checkbox" data-${k}="${sd}" ${on ? 'checked' : ''}>${k === 'to' ? `<span class="small muted" data-tot="${sd}">${on > 1 ? fmtTime(on) : ''}</span>` : ''}</label>`;
       // 雙打：發球方選誰先發、接球方選誰先接
@@ -281,6 +282,11 @@ document.addEventListener('click', ev => {
     // 比賽已分出勝負：記下完賽，這場離開球桌、晉級者自動帶到下一場
     const over = x && (x.m.team ? x.m.result.done : !!x.m.result.winner);
     if (x && !otherRef(x.m)) updateMatch(x.m.id, r => claim(r));
+    // 拆桌：別桌的點還在比賽，先不簽名，讓那一桌記完，最後結束的那一桌再請勝方簽名
+    if (over && x.m.team) {
+      const busy = (x.m.rec.pts || []).map((p, i) => ({ p, i })).filter(({ p, i }) => p && i !== point && p.table && Number(p.table) !== Number(table) && !x.m.result.pts[i].winner && !x.m.result.wo);
+      if (busy.length) { point = null; render(); window.scrollTo(0, 0); toast(`${busy.map(({ p, i }) => `第${'一二三四五'[i]}點（第 ${p.table} 桌）`).join('、')}還在比賽，由最後結束的那一桌請勝方簽名`); return; }
+    }
     // 分出勝負：先請勝方確認比分並簽名，送出後才記下完賽
     if (over) { signing = { mid: x.m.id }; point = null; render(); window.scrollTo(0, 0); return; }
     if (!(x && x.m.team)) { table = null; saveLast(); }
