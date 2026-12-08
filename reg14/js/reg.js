@@ -1,5 +1,5 @@
 // 參賽者系統原型：報名者頁面，分頁【賽務資訊】【報名】【紀錄】【Q&A】；手機分頁在下方，電腦用選單
-import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, feeOf, payState, paidSum, leadOf, batchRegs, mine, entryName, nameWidth, fmtMoney, fmtTime, fmtDT, norm, uid, splitNames, splitPairs } from './model.js';
+import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, feeOf, payState, paidSum, leadOf, batchRegs, mine, entryName, nameWidth, fmtMoney, fmtTime, fmtDT, fmtRange, norm, uid, splitNames, splitPairs } from './model.js';
 import { getState, update, subscribe, resetDemo, DEMO, onUser, signIn, signOut } from './store.js';
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
@@ -8,6 +8,7 @@ const ME_KEY = 'jdb-reg14-me';
 // 示範模式輸入信箱代替登入；連資料庫時是 Google 登入的帳號
 let me = DEMO ? (() => { try { return localStorage.getItem(ME_KEY) || ''; } catch (e) { return ''; } })() : '';
 let authReady = DEMO;
+let pendingSubmit = false; // 沒登入就按送出：登入完成後自動送出
 let tab = '';       // info 賽務資訊 / reg 報名 / rec 紀錄 / qa Q&A
 let view = '';      // 報名分頁：wiz 新增報名；紀錄分頁：edit 修改名單
 let focus = '';     // 報名分頁：剛送出、要回報匯款的那一筆
@@ -27,14 +28,16 @@ const NOTE_LABEL = '<span>備註<span class="hint">（若需收據請備註抬�
 
 function render() {
   const st = getState(), s = st.settings;
-  if (!authReady || (!DEMO && me && !st.loaded)) { $('#top').innerHTML = header(s, '報名系統'); $('#main').innerHTML = '<div class="panel"><p class="muted">讀取中。</p></div>'; return; }
+  if (!authReady || (!DEMO && !st.loaded)) { $('#top').innerHTML = header(s, '報名系統'); $('#main').innerHTML = '<div class="panel"><p class="muted">讀取中。</p></div>'; return; }
   if (!tab) tab = me ? (mine(st, me).length ? 'rec' : 'reg') : 'reg';
+  // 報名期間一進來就是報名表，不用先登入（送出時才登入）
+  if (tab === 'reg' && view !== 'wiz' && !focus && phase(st) === 'open' && !leadsOf(st).length && (me || !DEMO)) startWiz();
   const nav = TABS.map(([k, t, ic]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic)}${t}</button>`).join('');
-  $('#top').innerHTML = header(s, '報名系統', `${me ? `<span class="who">${icon('user')}<span>${esc(me)}</span></span><button class="btn ghost sm" data-out>登出</button>` : ''}<span class="hwrap"><button class="btn ghost sm hamb" data-menu aria-label="選單" title="選單">${icon('menu')}</button>${menuOpen ? `<div class="hmenu">${nav}</div>` : ''}</span>`);
+  $('#top').innerHTML = header(s, '報名系統', `${me ? `<span class="who">${icon('user')}<span>${esc(me)}</span></span><button class="btn ghost sm" data-out>登出</button>` : DEMO ? '' : '<button class="btn ghost sm" data-glogin>登入</button>'}<span class="hwrap"><button class="btn ghost sm hamb" data-menu aria-label="選單" title="選單">${icon('menu')}</button>${menuOpen ? `<div class="hmenu">${nav}</div>` : ''}</span>`);
   let body;
   if (tab === 'info') body = `<div class="panel">${infoHtml(st)}</div>`;
   else if (tab === 'qa') body = qaView(st);
-  else if (!me) body = loginView();
+  else if (!me && (DEMO || tab === 'rec')) body = loginView();
   else if (tab === 'reg') body = view === 'wiz' ? wizView(st) : regHome(st);
   else body = view === 'edit' ? editView(st) : recView(st);
   const rep = me && mine(st, me).some(r => leadOf(st, r) === r && ['reported', 'mismatch'].includes(payState(st, r)));
@@ -43,7 +46,7 @@ function render() {
 
 // ---------------- 登入 ----------------
 function loginView() {
-  if (!DEMO) return `<div class="panel narrow center"><h2>交大盃報名系統</h2><p class="small">請用 Google 帳號登入，之後修改名單、回報匯款都用同一個帳號。</p><button class="btn" data-glogin>以 Google 帳號登入</button></div>`;
+  if (!DEMO) return `<div class="panel narrow center"><h2>交大盃報名系統</h2><button class="btn" data-glogin>以 Google 帳號登入</button></div>`;
   return `<div class="panel narrow center"><h2>交大盃報名系統</h2>
     <p class="small">示範模式沒有真的 Google 登入，請輸入任一信箱代替；輸入 <b>contact1@example.com</b> 可以看到已經報名的單位。</p>
     <div class="row" style="justify-content:center"><input id="me" type="email" placeholder="你的 Google 帳號信箱" style="width:min(320px,100%)"><button class="btn" data-login>登入</button></div></div>`;
@@ -61,7 +64,7 @@ function infoHtml(st) {
   const lim = ev => { const c = s.events[ev], k = KIND[ev], a = []; if (k === 'team' && c.max) a.push(`每隊最多 ${c.max} 人`); if (c.nameMax) a.push(`隊名 ${c.nameMax} 字以內`); if (c.perUnitOk) a.push(`每校正取 ${c.perUnitOk} 名`); if (c.perUnit) a.push(`每單位最多 ${c.perUnit} ${UNIT_WORD[k]}`); return a.join('、'); };
   return `<h2>${esc(s.edition)}${esc(s.title)}</h2>
     <div class="info"><div><h3>比賽日期</h3><p>${s.dates.filter(Boolean).map(dayText).join('、')}</p>
-      <h3>報名期程</h3><table class="list small"><tbody>${tl.map(([a, b, l]) => `<tr><td>${l || TL_LABEL[a]}</td><td>${md(t[a])}${b ? ` 至 ${md(t[b])}` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <h3>報名期程</h3><table class="list small"><tbody>${tl.map(([a, b, l]) => `<tr><td>${l || TL_LABEL[a]}</td><td>${b ? fmtRange(t[a], t[b]) : md(t[a])}</td></tr>`).join('')}</tbody></table></div>
     <div><h3>項目與費用</h3><table class="list small"><thead><tr><th>項目</th><th class="r">名額</th><th class="r">報名費</th><th>限制</th></tr></thead><tbody>${EVENTS.map(ev => { const c = s.events[ev]; return `<tr><td class="nowrap"><b>${ev}</b></td><td class="r nowrap">${c.quota ? `${c.quota} ${UNIT_WORD[KIND[ev]]}` : '不限'}</td><td class="r nowrap">${c.fee} 元／${UNIT_WORD[KIND[ev]]}</td><td>${lim(ev)}</td></tr>`; }).join('')}</tbody></table>
       <ul class="small rules"><li>單、雙打每人限報一項</li><li>停車證每張 ${s.parkingPrice} 元，可停一天</li><li>提交報名表並完成匯款回報，才算報名成功</li></ul></div></div>`;
 }
@@ -81,7 +84,7 @@ function regHome(st) {
   const l = focus && st.regs[focus];
   if (l) return `<div class="panel"><h2>匯款回報</h2>${payBox(st, l)}</div>${add ? `<div class="panel">${add}</div>` : ''}`;
   const title = { open: '報名中', before: '尚未開放報名', edit: '報名已截止', closed: '名單修改已截止' }[ph];
-  return `<div class="panel"><h2>${title}</h2><p class="muted small" style="margin:0">報名期間 ${fmtDT(t.open)} 至 ${fmtDT(t.close)}，名單修改截止 ${fmtDT(t.editClose)}</p>${add}</div>`;
+  return `<div class="panel"><h2>${title}</h2><p class="small" style="margin:0">報名期間：${fmtRange(t.open, t.close)}</p>${ph === 'before' ? '' : `<p class="muted small" style="margin:4px 0 0">名單修改截止：${fmtDT(t.editClose)}</p>`}${add}</div>`;
 }
 /** 依項目列出名單；tagFn 回傳每筆後面的狀態標籤；只有一個項目的組別（社會組）不寫項目名稱 */
 function roster(entries, tagFn = () => '') {
@@ -263,7 +266,7 @@ function wizView(st) {
   const s = st.settings, w = wiz;
   let body = '';
   if (w.step === 'contact') {
-    body = `<h3>聯絡人</h3><div class="grid4"><label><span>聯絡人姓名${REQ}</span><input data-c="name" value="${esc(w.contact.name)}"></label><label><span>聯絡人 email${REQ}</span><input value="${esc(w.contact.email)}" disabled></label><label>手機<input data-c="phone" value="${esc(w.contact.phone)}" inputmode="tel"></label></div>
+    body = `<h3>聯絡人</h3><div class="grid4"><label><span>聯絡人姓名${REQ}</span><input data-c="name" value="${esc(w.contact.name)}"></label><label><span>聯絡人 email${REQ}</span><input value="${esc(w.contact.email)}" placeholder="登入後帶入" disabled></label><label>手機<input data-c="phone" value="${esc(w.contact.phone)}" inputmode="tel"></label></div>
       <p class="small muted"><b>聯絡人 email</b> 預設擁有隊伍<b>點單填寫權限</b>，也可以加入其他共同編輯的帳號。</p>
       <div class="row">${mine(st, me).length ? `<button class="btn ghost" data-wcancel>取消</button>` : ''}<span class="spacer"></span><button class="btn" data-wnext="contact">下一步</button></div>`;
   } else if (w.step === 'pick') {
@@ -291,7 +294,7 @@ function wizView(st) {
       ${blk('停車證與備註', '', `<div class="row">停車證<input type="number" min="0" max="20" data-wpark value="${w.parking}" style="width:70px">張<span class="small muted">${parkNote(s)}</span></div>
         <label style="margin-top:10px">${NOTE_LABEL}<textarea data-wnote rows="2">${esc(w.note)}</textarea></label>`)}
       ${blk('應繳金額', '', `<table class="list fee" style="max-width:420px"><tbody>${f.items.map(x => `<tr><td>${x.label}</td><td class="r">${x.n} ${x.unit} × ${x.price.toLocaleString('en-US')}</td><td class="r">${x.sum.toLocaleString('en-US')}</td></tr>`).join('')}<tr class="tot"><td>應繳合計</td><td></td><td class="r">${fmtMoney(f.total)}</td></tr></tbody></table>`)}
-      <div class="row" style="margin-top:12px"><button class="btn ghost" data-wback>上一步</button><span class="spacer"></span><button class="btn" data-wsubmit>${icon('check')}確認送出</button></div>`;
+      <div class="row" style="margin-top:12px"><button class="btn ghost" data-wback>上一步</button><span class="spacer"></span><button class="btn" data-wsubmit>${icon('check')}${me ? '確認送出' : '以 Google 帳號登入並送出'}</button></div>`;
   }
   return `<div class="panel">${body}</div>`;
 }
@@ -326,6 +329,7 @@ function wizBack() {
 function wizSubmit() {
   const w = wiz, p = $('[data-wpark]'); if (p) w.parking = Math.max(0, Number(p.value) || 0);
   if (!w.groups.length) return toast('還沒有填任何組別');
+  if (!me) { pendingSubmit = true; signIn(); return; }
   let bid = '';
   update(n => {
     w.groups.forEach((g, i) => {
@@ -434,4 +438,12 @@ subscribe(() => { if (!view && tab !== 'qa') render(); });
 if (me) afterLogin();
 render();
 // 連資料庫：登入狀態改變時重新整理畫面
-if (!DEMO) onUser(u => { const was = me; authReady = u.ready; me = u.email || ''; if (me && me !== was) { view = ''; focus = ''; wiz = null; edit = null; tab = ''; } render(); });
+if (!DEMO) onUser(u => {
+  const was = me; authReady = u.ready; me = u.email || '';
+  if (me && me !== was) {
+    // 正在填報名表時登入：保留填好的內容
+    if (view === 'wiz' && wiz) wiz.contact.email = me; else { view = ''; focus = ''; wiz = null; edit = null; tab = ''; }
+  }
+  render();
+  if (me && pendingSubmit && view === 'wiz') { pendingSubmit = false; wizSubmit(); }
+});

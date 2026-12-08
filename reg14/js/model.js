@@ -184,6 +184,7 @@ export const paidSum = (st, r) => (leadOf(st, r).pays || []).reduce((a, p) => a 
 /** 報名者能管理的報名 */
 export function mine(st, email) {
   const m = norm(email);
+  if (!m) return [];
   // 連資料庫時以 acl（擁有者與共同管理）為準
   return Object.values(st.regs || {}).filter(r => (r.acl ? r.acl.includes(m) : norm(r.contact.email) === m || (r.editors || []).some(x => norm(x) === m))).sort((a, b) => a.createdAt - b.createdAt);
 }
@@ -219,5 +220,10 @@ export function fmtTime(ts) {
   if (!ts) return '';
   const d = new Date(ts), p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}/${d.getMonth() + 1}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+/** 期間：2027/10/10 12:00 - 10/30 12:00（同一年後面不寫年） */
+export function fmtRange(a, b) {
+  const x = fmtDT(a), y = fmtDT(b), ya = x.slice(0, 5);
+  return `${x} - ${y.startsWith(ya) ? y.slice(5) : y}`;
 }
 export function fmtDT(s) { if (/^\d{4}-\d{2}-\d{2}$/.test(s || '')) { const [y, m, dd] = s.split('-'); return `${y}/${Number(m)}/${Number(dd)}`; } const d = new Date(s); return Number.isNaN(+d) ? s : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }

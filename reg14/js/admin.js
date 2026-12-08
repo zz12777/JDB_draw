@@ -1,5 +1,5 @@
 // 參賽者系統原型：管理頁（報名回覆表格、名額、候補遞補、繳費對帳、修改紀錄、設定）
-import { GROUPS, EVENTS, KIND, UNIT_WORD, STATUS_TEXT, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, timelineFrom, feeOf, payState, paidSum, leadOf, batchRegs, entryName, fmtMoney, fmtTime, fmtDT } from './model.js';
+import { GROUPS, EVENTS, KIND, UNIT_WORD, STATUS_TEXT, PAY_TEXT, TL_LABEL, phase, quotaOf, waitRank, stOf, isCapped, timelineFrom, feeOf, payState, paidSum, leadOf, batchRegs, entryName, fmtMoney, fmtTime, fmtDT, fmtRange } from './model.js';
 import { getState, update, subscribe, resetDemo, DEMO, getUser, onUser, signIn, signOut, wipeRegs } from './store.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
 
@@ -8,8 +8,8 @@ let role = (() => { try { return localStorage.getItem(ROLE_KEY) || 'finance'; } 
 let tab = 'sheet';
 const sheet = { name: 'team', q: '', ev: '', st: '', sort: null, dir: 1 };
 let detail = null; // 打開明細的報名 id
-// 連資料庫時：登入的管理員帳號在「總召、總務帳號」名單內就是總務身分
-const fin = () => (DEMO ? role === 'finance' : (getState().settings.finance || []).map(x => x.toLowerCase()).includes(getUser().email.toLowerCase()));
+// 連資料庫時：管理員都看得到繳費與對帳，不另外分總務身分
+const fin = () => (DEMO ? role === 'finance' : true); // 連資料庫時：管理員都看得到繳費與對帳
 const BY = () => (DEMO ? (fin() ? 'finance@example.com' : 'admin@example.com') : getUser().email);
 
 const TABS = [['sheet', '報名回覆', 'table'], ['quota', '名額', 'bars'], ['wait', '候補遞補', 'list'], ['pay', '繳費對帳', 'money'], ['req', '修改紀錄', 'swap'], ['qa', 'Q&A', 'help'], ['set', '設定', 'gear']];
@@ -109,7 +109,7 @@ function viewWait(st) {
   const promoted = Object.values(st.regs).flatMap(r => r.entries.filter(e => e.promotedAt && e.status !== 'out').map(e => ({ r, e }))).sort((a, b) => b.e.promotedAt - a.e.promotedAt);
   const blocks = EVENTS.map(ev => { const q = quotaOf(st, ev), c = s.events[ev]; if (!q.wait) return ''; return `<div class="panel"><div class="row"><h2 style="margin:0">${ev} 候補（${q.wait}）</h2><span class="small muted">${q.left === Infinity || q.left ? `目前尚餘 ${num(q.left)} 名額` : '目前沒有空出的名額'}${c.perUnitOk ? '，順序為每輪每校遞補一位' : ''}</span><span class="spacer"></span><button class="btn ghost sm" data-failall="${ev}">${icon('mail')}擬未遞補通知信</button></div>
       <table class="list"><thead><tr><th>順位</th><th>單位</th><th>隊名／選手</th><th>報名時間</th><th></th></tr></thead><tbody>${q.waitList.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.r.unit)}</td><td>${esc(entryName(x.e))}</td><td class="small">${fmtTime(x.e.ts)}</td><td class="r"><button class="btn sm" data-promote="${x.r.id}|${x.e.id}">${icon('check')}遞補</button></td></tr>`).join('')}</tbody></table></div>`; }).join('');
-  return `<div class="panel"><h2>遞補流程</h2><ol class="small" style="margin:0;padding-left:20px;line-height:1.8"><li>報名與匯款確認截止（${fmtDT(t.close)}）後，有空出的名額時，按候補名單的「遞補」，該筆改為正取並設定繳費期限（${s.payDays} 天，可在設定修改）。</li><li>系統開啟一封寫好的候補成功信（應繳金額、匯款資訊、繳費期限），由總務確認後寄出。候補匯款期間：${fmtDT(t.waitPayStart)} 至 ${fmtDT(t.waitPayEnd)}。</li><li>沒有遞補到的，按「擬未遞補通知信」，用密件副本一次寄給同項目所有未遞補的聯絡人。候補信預計 ${fmtDT(t.waitMailStart)} 至 ${fmtDT(t.waitMailEnd)} 寄出。</li><li>期限內未回報匯款會在下方標示，由大會決定是否繼續往下遞補。</li></ol></div>
+  return `<div class="panel"><h2>遞補流程</h2><ol class="small" style="margin:0;padding-left:20px;line-height:1.8"><li>報名與匯款確認截止（${fmtDT(t.close)}）後，有空出的名額時，按候補名單的「遞補」，該筆改為正取並設定繳費期限（${s.payDays} 天，可在設定修改）。</li><li>系統開啟一封寫好的候補成功信（應繳金額、匯款資訊、繳費期限），由總務確認後寄出。候補匯款期間：${fmtRange(t.waitPayStart, t.waitPayEnd)}。</li><li>沒有遞補到的，按「擬未遞補通知信」，用密件副本一次寄給同項目所有未遞補的聯絡人。候補信預計 ${fmtRange(t.waitMailStart, t.waitMailEnd)} 寄出。</li><li>期限內未回報匯款會在下方標示，由大會決定是否繼續往下遞補。</li></ol></div>
     ${blocks || '<div class="panel"><p class="muted">目前沒有候補。</p></div>'}
     ${promoted.length ? `<div class="panel"><h2>已遞補</h2><table class="list"><thead><tr><th>項目</th><th>單位</th><th>隊名／選手</th><th>遞補時間</th><th>繳費期限</th><th>繳費狀態</th><th></th></tr></thead><tbody>${promoted.map(({ r, e }) => { const ps = payState(st, r), late = Date.parse(e.payDue) < now && (ps === 'none'); return `<tr class="${late ? 'late' : ''}"><td>${e.ev}</td><td>${esc(r.unit)}</td><td>${esc(entryName(e))}</td><td class="small">${fmtTime(e.promotedAt)}</td><td class="small">${esc(fmtDT(e.payDue))}${late ? ' <b style="color:var(--red)">已逾期</b>' : ''}</td><td><span class="pay ${ps}">${PAY_TEXT[ps]}</span></td><td class="r"><button class="btn ghost sm" data-pmail="${r.id}|${e.id}">${icon('mail')}再開一次信</button></td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
 }
@@ -230,7 +230,7 @@ function viewSet(st) {
     <table class="list"><thead><tr><th>項目</th><th>上限</th><th>主辦預留</th><th>報名費</th><th>每隊人數</th><th>隊名字數</th><th>每單位上限</th><th>每校正取</th></tr></thead><tbody>
     ${EVENTS.map(ev => { const c = s.events[ev]; const n = (k, v, w = 70) => `<input type="number" min="0" data-ev="${ev}|${k}" value="${v ?? ''}" style="width:${w}px">`; return `<tr><td><b>${ev}</b></td><td>${n('quota', c.quota)}</td><td>${n('reserved', c.reserved)}</td><td>${n('fee', c.fee, 90)}</td><td>${KIND[ev] === 'team' ? `${n('min', c.min, 56)} ～ ${n('max', c.max, 56)} 人` : ''}</td><td>${ev === '社團' ? `${n('nameMax', c.nameMax, 56)} 字` : ''}</td><td>${KIND[ev] !== 'team' ? `${n('perUnit', c.perUnit, 56)} ${UNIT_WORD[KIND[ev]]}` : ''}</td><td>${KIND[ev] !== 'team' ? `${n('perUnitOk', c.perUnitOk, 56)} ${UNIT_WORD[KIND[ev]]}` : ''}</td></tr>`; }).join('')}</tbody></table>
     <div class="grid4"><label>不受每校正取限制的單位${f('hostUnit', s.hostUnit, 'text', 160)}</label></div>
-    <h3>管理權限</h3><div class="grid4">${DEMO ? `<label>管理員帳號<textarea data-s="admins" rows="3">${esc((s.admins || []).join('\n'))}</textarea></label>` : '<p class="small muted">管理員帳號在首頁加入</p>'}<label>總召、總務帳號<textarea data-s="finance" rows="3">${esc(s.finance.join('\n'))}</textarea></label></div>
+    <h3>管理權限</h3><div class="grid4">${DEMO ? `<label>管理員帳號<textarea data-s="admins" rows="3">${esc((s.admins || []).join('\n'))}</textarea></label>` : '<p class="small muted">管理員帳號在首頁加入</p>'}${DEMO ? `<label>總召、總務帳號<textarea data-s="finance" rows="3">${esc(s.finance.join('\n'))}</textarea></label>` : ''}</div>
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-archive>${icon('download')}把今年設定存到往年紀錄</button>${DEMO ? '' : '<button class="btn ghost danger" data-wipe>清除全部報名資料</button>'}<span class="spacer"></span><button class="btn" data-save>${icon('check')}儲存設定</button></div></div>
     ${showHist ? histModal(s) : ''}`;
 }
@@ -241,7 +241,7 @@ function tlChart(h) {
   (h.dates || []).filter(Boolean).forEach((d, i) => items.push({ l: `比賽第${i ? '二' : '一'}天`, a: D(d), b: 0, ta: d, game: true }));
   const lo = Math.min(...items.map(x => x.a)), hi = Math.max(...items.map(x => x.b || x.a)), W = v => ((v - lo) / (hi - lo || 1) * 100).toFixed(2);
   const md = v => { const x = fmtDT(v); return x.replace(/^\d{4}\//, ''); };
-  return `<div class="tlc"><div class="tlaxis"></div>${items.map((x, i) => `<div class="tlr${x.game ? ' game' : ''}"><span class="tll">${x.l}</span><span class="tlbar">${x.b ? `<i class="seg" style="left:${W(x.a)}%;width:${W(x.b) - W(x.a)}%"></i>` : `<i class="dot" style="left:${W(x.a)}%"></i>`}</span><span class="tld">${md(x.ta)}${x.tb ? ` 至 ${md(x.tb)}` : ''}</span></div>`).join('')}</div>`;
+  return `<div class="tlc"><div class="tlaxis"></div>${items.map((x, i) => `<div class="tlr${x.game ? ' game' : ''}"><span class="tll">${x.l}</span><span class="tlbar">${x.b ? `<i class="seg" style="left:${W(x.a)}%;width:${W(x.b) - W(x.a)}%"></i>` : `<i class="dot" style="left:${W(x.a)}%"></i>`}</span><span class="tld">${x.tb ? fmtRange(x.ta, x.tb) : md(x.ta)}</span></div>`).join('')}</div>`;
 }
 function histModal(s) {
   const hs = (s.history || []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
@@ -262,7 +262,7 @@ function saveSet() {
     s.parkingPrice = Number(v('parkingPrice')) || 0; s.payDays = Number(v('payDays')) || 3; s.basis = v('basis'); s.hostUnit = v('hostUnit');
     s.bank = { name: v('bankName'), code: v('bankCode'), account: v('bankAcc') };
     if (DEMO) s.admins = v('admins').split(/\s+/).filter(Boolean);
-    s.finance = v('finance').split(/\s+/).filter(Boolean);
+    if (DEMO) s.finance = v('finance').split(/\s+/).filter(Boolean);
     $$('[data-ev]').forEach(inp => { const [ev, k] = inp.dataset.ev.split('|'); s.events[ev][k] = Number(inp.value) || 0; });
   });
   toast('已儲存設定');
