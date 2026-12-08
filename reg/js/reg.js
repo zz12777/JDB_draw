@@ -70,7 +70,7 @@ function infoHtml(st) {
       <ul class="small rules"><li>單、雙打每人限報一項</li><li>停車證每張 ${s.parkingPrice} 元，可停一天</li><li>提交報名表並完成匯款回報，才算報名成功</li></ul></div></div>`;
 }
 const qaList = s => { const k = qaQ.trim(); return (s.qa || []).filter(x => !k || x.q.includes(k) || x.a.includes(k)); };
-const qaItems = s => qaList(s).map(x => `<div class="qai ${qaShow.has(x.id) ? 'on' : ''}"><button class="qaq" data-qaq="${x.id}">${icon(qaShow.has(x.id) ? 'minus' : 'plus')}<span>${esc(x.q)}</span></button>${qaShow.has(x.id) ? `<div class="qaa">${esc(x.a).replace(/\n/g, '<br>')}</div>` : ''}</div>`).join('') || '<p class="muted small">找不到相關問題</p>';
+const qaItems = s => qaList(s).map(x => `<div class="qai ${qaShow.has(x.id) ? 'on' : ''}"><button class="qaq" data-qaq="${x.id}">${icon(qaShow.has(x.id) ? 'minus' : 'plus')}<span>${esc(x.q)}</span></button>${qaShow.has(x.id) ? `<div class="qaa">${esc(x.a).replace(/\n/g, '<br>')}${/收據|繳費證明/.test(x.q) ? '<div style="margin-top:6px"><a href="img/receipt-sample.png" target="_blank" rel="noopener">繳費證明範例</a></div>' : ''}</div>` : ''}</div>`).join('') || '<p class="muted small">找不到相關問題</p>';
 function qaView(st) {
   const s = st.settings;
   return `<div class="panel"><h2>報名 Q&amp;A</h2><label class="sbox">${icon('search')}<input id="qaq" type="search" placeholder="搜尋問題" value="${esc(qaQ)}"></label><div class="qal">${qaItems(s)}</div>
