@@ -102,6 +102,7 @@ function render() {
 
     <div class="panel"><h2>相關資源</h2><div class="res">
       <a href="${base}guide/"><b>系統功能總覽與注意事項</b><span>各頁面功能、當日流程與注意事項</span></a>
+      <a href="${base}docs/"><b>賽前文件</b><span>即時賽程 QR code、生僻字表、空白球桌圖、場次與拆桌小紙條</span></a>
       <a href="https://docs.google.com/spreadsheets/d/1oXrar8-PJ2dkPQxfqPcpRjuZymbHljeCh486AXuX5Cc/edit?usp=sharing" target="_blank" rel="noopener"><b>猛將資料庫試算表</b><span>歷屆名次，請用交大盃信箱開啟編輯</span></a>
       <a href="https://docs.google.com/presentation/d/1aShjDmIyPohnXjChnB2U_LsyDY85MJUb/edit?usp=sharing&amp;ouid=101657985704309911789&amp;rtpof=true&amp;sd=true" target="_blank" rel="noopener"><b>團體賽互咬計算簡報</b><span>預賽同勝場的名次算法，僅供內部參考</span></a>
       <a href="https://forms.gle/2qHN331qs5mY14m78" target="_blank" rel="noopener"><b>問題回報與建議</b><span>系統問題或改進建議</span></a>

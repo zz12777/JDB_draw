@@ -7,7 +7,7 @@ import { parseTimetable, slotOf } from './timetable.js';
 import { demoState } from './demo.js';
 import { timetableHtml, callOrder, cellMatches } from './ttview.js';
 import { buildNotices, noticesHtml, KIND_NAME } from './notices.js';
-import { docsView, docsClick } from './docs.js';
+import { RARE, rareListOf } from './rare.js';
 import { checkinSections, missingLineup } from './units.js';
 import { readWorkbookValues, readFormFile } from '../../js/reader.js';
 import { parseResponses, EVENTS } from '../../js/parse.js';
@@ -24,7 +24,7 @@ let modal = null; // { kind: 'score' | 'lineup', mid }
 let draft = {}; // 排點視窗內尚未儲存的內容：{ a: [...], b: [...] }，關閉視窗才清掉
 let D = null;
 
-const TABS = [['ctrl', '賽程控制'], ['rec', '籤表'], ['time', '時間表'], ['notice', '場控提醒'], ['tables', '球桌狀態'], ['refs', '裁判'], ['draw', '決賽抽籤'], ['ann', '成績公告'], ['docs', '文件'], ['setup', '資料設定']];
+const TABS = [['ctrl', '賽程控制'], ['rec', '籤表'], ['time', '時間表'], ['notice', '場控提醒'], ['tables', '球桌狀態'], ['refs', '裁判'], ['draw', '決賽抽籤'], ['ann', '成績公告'], ['setup', '資料設定']];
 const busyOpen = new Set();
 let paperSet = new Set();
 let parkOpen = false, staffSetOpen = false;
@@ -32,7 +32,7 @@ const roundOpen = new Set();
 let legendOpen = false;
 const PILL_ORDER = ['男單', '女單', '男雙', '女雙', '男團', '女團', '社團'];
 const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - PILL_ORDER.indexOf(b.name));
-const TAB_ICON = { ctrl: 'bracket', rec: 'clipboard', time: 'clock', notice: 'bell', tables: 'tables', refs: 'board', draw: 'shuffle', ann: 'trophy', docs: 'print', setup: 'gear' };
+const TAB_ICON = { ctrl: 'bracket', rec: 'clipboard', time: 'clock', notice: 'bell', tables: 'tables', refs: 'board', draw: 'shuffle', ann: 'trophy', setup: 'gear' };
 let refTab = 'avail', staffOpen = null, staffFixed = false;
 let rosterMiss = [], rosterGuess = [];
 
@@ -65,7 +65,7 @@ function render() {
   // 重畫時保留側欄、籤表、裁判列等自己的捲動位置，不然每次資料更新都跳回最上面
   const keep = [...document.querySelectorAll(SCROLLERS)].map(e => [e.scrollTop, e.scrollLeft]);
   const was = tab;
-  $('#main').innerHTML = (tab === 'notice' ? noticeBanner(s) : '') + drawReminders(s) + (tab === 'ctrl' ? viewCtrl(s) : tab === 'notice' ? viewNotice(s) : tab === 'rec' ? viewRec(s) : tab === 'time' ? viewTimeDesk(s) : tab === 'tables' ? viewTables(s) : tab === 'draw' ? viewDraw(s) : tab === 'refs' ? viewRefs(s) : tab === 'ann' ? viewAnn(s) : tab === 'docs' ? docsView(s, D) : viewSetup(s));
+  $('#main').innerHTML = (tab === 'notice' ? noticeBanner(s) : '') + drawReminders(s) + (tab === 'ctrl' ? viewCtrl(s) : tab === 'notice' ? viewNotice(s) : tab === 'rec' ? viewRec(s) : tab === 'time' ? viewTimeDesk(s) : tab === 'tables' ? viewTables(s) : tab === 'draw' ? viewDraw(s) : tab === 'refs' ? viewRefs(s) : tab === 'ann' ? viewAnn(s) : viewSetup(s));
   // 換項目時輪次欄從頭開始；同一個項目資料更新時留在原本看的輪次
   if (was === lastTab && curEv === lastEvR) document.querySelectorAll(SCROLLERS).forEach((e, i) => { if (keep[i]) { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; } });
   lastTab = was; lastEvR = curEv;
@@ -298,9 +298,6 @@ function planned(m) {
 }
 
 // ---------------- 生僻字讀音 ----------------
-// 只存「字 → 同音字」，名單從目前的籤表即時找出來（不把姓名寫進程式碼）
-const RARE = { 貽: '宜', 亘: '宣', 晟: '成', 恂: '旬', 璿: '旋', 驊: '華', 潁: '影', 粘: '黏', 閎: '宏', 榞: '元', 宬: '成', 琮: '從', 岦: '立', 崴: '威', 昜: '陽', 旻: '民', 䧮: '憲', 浤: '宏', 丰: '風', 浡: '勃', 巽: '訊',
-  伃: '于', 雰: '芬', 彣: '文', 苡: '以', 霈: '配', 歆: '欣', 錞: '純', 楹: '迎', 媗: '宣', 緁: '捷', 玗: '于', 倢: '捷', 珈: '家', 熏: '勳', 媞: '提', 淯: '育', 堻: '堅', 紓: '書', 芓: '子', 姸: '研', 扈: '戶', 蒨: '欠', 琬: '晚', 玠: '介', 葳: '威', 崨: '捷', 瀞: '靜' };
 let rareOpen = false, qShow = true;
 // 裁判分組定義：放在裁判分頁最下方，預設收合
 let refDefOpen = false;
@@ -323,18 +320,7 @@ function refDefPanel() {
     <h3>團體賽進行時請注意</h3>
     <p>團體賽哪一場先打，要看點單收齊的狀況和場控的安排。名單只能判斷「可不可能被叫」，判斷不出實際順序。<b>團體賽進行時可以與場控討論，盡量避免隊內隊伍同時打，無裁判可叫的情況。</b></p></div>`;
 }
-function rareList() {
-  const out = [], seen = new Set();
-  byPill(D.events).forEach(e => e.matches.slice().sort((a, b) => (a.stage === 'F') - (b.stage === 'F') || a.num - b.num).forEach(m => [m.A, m.B].forEach(S => {
-    if (!S || !S.name) return;
-    const full = sideText(S, m.team), key = `${e.name}|${full}`;
-    if (seen.has(key)) return;
-    const chars = [...new Set([...String(S.name)].filter(c => RARE[c]))];
-    if (!chars.length) return;
-    seen.add(key); out.push({ ev: e.name, no: m.no, full, chars });
-  })));
-  return out;
-}
+const rareList = () => rareListOf(D);
 function rarePanel() {
   const l = rareList();
   if (!l.length) return '';
@@ -1992,7 +1978,6 @@ document.addEventListener('click', async ev => {
     toast(`已新增 ${u}`); return;
   }
   if (noticeClick(d)) return;
-  if (docsClick(d, getState(), D, { rareList, RARE })) return;
   if (['hnew', 'hsel', 'hcancel', 'hadd', 'hdel', 'hsave', 'hrevert'].some(k => k in d)) { histClick(d); return; }
   if (d.gopub) { tab = 'draw'; curEv = d.gopub; evPicked = true; render(); return; }
   if (d.tab) { tab = d.tab; render(); }

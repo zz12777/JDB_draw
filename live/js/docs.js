@@ -1,9 +1,9 @@
-// 大會台「文件」分頁：比賽要用的文件一次在這裡下載或列印
-// 秩序冊（PDF）、即時賽程 QR code 海報、廣播用生僻字表、空白球桌圖、場次小紙條、拆桌小紙條
+// 文件頁：賽前要準備的文件一次在這裡列印
+// 即時賽程 QR code 海報、廣播用生僻字表、空白球桌圖、場次小紙條、拆桌小紙條
 import { esc, icon, toast } from './ui.js';
 import { perCol } from './ui.js';
 import { EVENT_ORDER, EVENT_FULL } from './model.js';
-import { BOOK } from './book.js';
+import { rareListOf, RARE } from './rare.js';
 
 const base = new URL('../', import.meta.url).href; // live/
 const site = new URL('../../', import.meta.url).href;
@@ -24,30 +24,12 @@ export function docsView(s, D) {
   const evs = EVENT_ORDER.filter(ev => D.events.some(e => e.name === ev));
   const item = (ic, title, btn) => `<div class="docrow">${icon(ic)}<b>${title}</b><span class="spacer"></span>${btn}</div>`;
   return `<div class="panel docs"><h2>文件</h2>
-    ${item('book', '秩序冊', `<button class="btn sm" data-doc="book">${icon('download')}下載 PDF</button>`)}
     ${item('external', '即時賽程 QR code', `<button class="btn sm" data-doc="qr">${icon('print')}列印</button>`)}
     ${item('speaker', '廣播用生僻字表', `<button class="btn sm" data-doc="rare">${icon('print')}列印</button>`)}
     ${item('tables', '空白球桌圖', `<button class="btn sm" data-doc="blank">${icon('print')}列印</button>`)}
     ${item('clipboard', '場次小紙條', `<select id="docev">${evs.map(ev => `<option value="${ev}">${ev}</option>`).join('')}<option value="">全部</option></select><button class="btn sm" data-doc="slips" ${evs.length ? '' : 'disabled'}>${icon('print')}列印</button>`)}
     ${item('link', '拆桌小紙條', `<button class="btn sm" data-doc="split">${icon('print')}列印</button>`)}
   </div>`;
-}
-
-// ---------------- 秩序冊：每頁圖片組成 PDF ----------------
-async function bookPdf(s) {
-  toast('製作秩序冊 PDF 中');
-  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-  const { jsPDF } = window.jspdf;
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  for (let i = 1; i <= BOOK.pages; i++) {
-    const img = new Image(); img.src = `${base}book/${String(i).padStart(2, '0')}.webp`;
-    await img.decode();
-    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
-    if (i > 1) pdf.addPage();
-    pdf.addImage(c.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, 210, 297);
-  }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(pdf.output('blob')); a.download = `${s.edition || ''}${s.title || '交大盃'}秩序冊.pdf`; document.body.append(a); a.click(); a.remove();
 }
 
 // ---------------- 即時賽程 QR code：中間放交大盃 logo，旁邊印網址，避免被換成假的 ----------------
@@ -58,14 +40,16 @@ async function qrPoster(s) {
   const n = q.getModuleCount(), cells = [];
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) cells.push(`M${c} ${r}h1v1h-1z`);
   const L = n * 0.26, o = (n - L) / 2; // logo 佔中間約四分之一（容錯等級 H 可蓋住 30%）
-  const svg = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${cells.join('')}" fill="#14233b"/>
-    <rect x="${o - 0.8}" y="${o - 0.8}" width="${L + 1.6}" height="${L + 1.6}" rx="1.6" fill="#fff"/><image href="${base}img/logo.png" x="${o}" y="${o}" width="${L}" height="${L}"/></svg>`;
+  // 中間的圖和首頁一樣：有上傳新版視覺就用新圖
+  let logo = `${base}img/logo.png`; try { const b = JSON.parse(localStorage.getItem('jdb-brand') || 'null'); if (b && b.logo) logo = b.logo; } catch (e) { /* 用預設圖 */ }
+  const svg = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${cells.join('')}" fill="#000"/>
+    <rect x="${o - 0.8}" y="${o - 0.8}" width="${L + 1.6}" height="${L + 1.6}" rx="1.6" fill="#fff"/><image href="${logo}" x="${o}" y="${o}" width="${L}" height="${L}"/></svg>`;
   const shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
   openPrint(`即時賽程 QR code`, `@page { size: A4 portrait; margin: 0; } .pg { width: 210mm; height: 297mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18mm; }
-    .ed { font-size: 22pt; font-weight: 700; color: var(--blue); } h1 { font-size: 44pt; margin: 4mm 0 10mm; color: var(--blue); letter-spacing: 4pt; }
-    .qr { width: 150mm; height: 150mm; border: 2mm solid var(--yellow); border-radius: 6mm; padding: 4mm; } .qr svg { width: 100%; height: 100%; }
-    .url { margin-top: 8mm; font-size: 26pt; font-weight: 700; letter-spacing: 1pt; } .note { margin-top: 4mm; font-size: 13pt; color: #4a5a75; }`,
-  `<div class="pg"><div class="ed">${esc(`${s.edition || ''}${s.title || '交大盃'}`)}</div><h1>即時賽程</h1><div class="qr">${svg}</div><div class="url">${esc(shown)}</div><div class="note">掃描後請確認網址為 ${esc(shown.split('/')[0])}</div></div>`);
+    body { color: #000; } .ed { font-size: 24pt; font-weight: 700; } h1 { font-size: 72pt; margin: 2mm 0 10mm; letter-spacing: 8pt; line-height: 1.15; }
+    .qr { width: 150mm; height: 150mm; border: 1.2mm solid #000; border-radius: 6mm; padding: 4mm; } .qr svg { width: 100%; height: 100%; }
+    .url { margin-top: 8mm; font-size: 28pt; font-weight: 700; letter-spacing: 1pt; }`,
+  `<div class="pg"><div class="ed">${esc(`${s.edition || ''}${s.title || '交大盃'}`)}</div><h1>即時賽程</h1><div class="qr">${svg}</div><div class="url">${esc(shown)}</div></div>`);
 }
 
 // ---------------- 生僻字表 ----------------
@@ -90,7 +74,7 @@ function blankTables(s) {
 // ---------------- 小紙條：A4 一張 4 欄 × 8 列 ----------------
 const SLIP_STYLE = `@page { size: A4 portrait; margin: 0; } .sh { width: 210mm; height: 297mm; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(8, 1fr); page-break-after: always; }
   .sh:last-child { page-break-after: auto; } .s { border: 0.3mm dashed #9aa7bb; padding: 3mm 4mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  .ev { font-size: 10pt; color: #4a5a75; } .no { font-size: 20pt; font-weight: 700; color: var(--blue); line-height: 1.1; } .ln { font-size: 12pt; display: flex; align-items: flex-end; gap: 1.5mm; white-space: nowrap; }
+  .ev, .no { font-size: 15pt; font-weight: 700; color: #14233b; line-height: 1.2; } .ln { font-size: 12pt; display: flex; align-items: flex-end; gap: 1.5mm; white-space: nowrap; }
   .ln i { flex: 1; border-bottom: 0.3mm solid #14233b; height: 6mm; } .ring { width: 9mm; height: 9mm; border: 0.4mm solid #14233b; border-radius: 50%; display: inline-block; }`;
 const sheets = slips => { const out = []; for (let i = 0; i < slips.length; i += 32) { const part = slips.slice(i, i + 32); while (part.length < 32) part.push('<div class="s"></div>'); out.push(`<div class="sh">${part.join('')}</div>`); } return out.join(''); };
 
@@ -109,12 +93,11 @@ function splitSlips() {
 }
 
 /** 按鈕：回傳 true 表示有處理 */
-export function docsClick(d, s, D, extra) {
+export function docsClick(d, s, D) {
   if (!d.doc) return false;
   const k = d.doc;
-  if (k === 'book') bookPdf(s).catch(err => toast(`下載失敗：${err.message}`));
-  else if (k === 'qr') qrPoster(s).catch(err => toast(`失敗：${err.message}`));
-  else if (k === 'rare') rareSheet(s, extra.rareList(), extra.RARE);
+  if (k === 'qr') qrPoster(s).catch(err => toast(`失敗：${err.message}`));
+  else if (k === 'rare') rareSheet(s, rareListOf(D), RARE);
   else if (k === 'blank') blankTables(s);
   else if (k === 'slips') matchSlips(D, (document.getElementById('docev') || {}).value || '');
   else if (k === 'split') splitSlips();
