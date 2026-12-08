@@ -1409,6 +1409,7 @@ function histClick(d) {
 // ---------------- 目前連線 ----------------
 // 每個連上資料庫的大會台、簽到處、裁判紀錄區分頁都會報到，關掉、斷線或切到背景超過 1 分鐘就自動消失
 let conns = {}, onlineOpen = false;
+let impOpen = null; // 匯入籤表：全部匯入後預設收合
 const ROLE_NAME = { desk: '大會台', checkin: '簽到處', ref: '裁判紀錄區' };
 onOnline(v => { conns = v; if (tab === 'setup') bgRender(); });
 function connPanel() {
@@ -1423,30 +1424,31 @@ function viewSetup(s) {
   const fileOf = ev => (s.events.find(x => x.name === ev) || {}).file || '';
   const atOf = ev => (s.events.find(x => x.name === ev) || {}).at;
   const impAt = (at, file) => `${at ? `${impTime(at)} 匯入` : ''}${file ? `<div class="muted">${esc(file)}</div>` : ''}`;
+  const impN = EVENT_ORDER.filter(ev => D.events.some(x => x.name === ev)).length, impShow = impOpen ?? impN < EVENT_ORDER.length;
   return `${connPanel()}<div class="panel"><h2>賽事</h2><div class="row">
       <label>名稱 <input type="text" data-set="title" value="${esc(s.title)}" style="width:120px"></label>
       <label>屆數 <input type="text" data-set="edition" value="${esc(s.edition)}" style="width:120px"></label>
       <label>球桌數 <input type="number" min="2" max="60" data-set="tables" value="${s.tables}" style="width:80px"></label>
       <label>第一天 <input type="date" data-date="0" value="${esc((s.dates || [])[0] || '')}"></label>
       <label>第二天 <input type="date" data-date="1" value="${esc((s.dates || [])[1] || '')}"></label></div></div>
-    <div class="panel"><div class="row"><h2 style="margin:0">匯入最終籤表（Excel 檔）</h2><span class="spacer"></span><label class="btn sm">${icon('upload')}一次選擇多個檔案<input type="file" accept=".xlsx" multiple hidden data-impall></label></div>
-      <table class="list"><thead><tr><th>項目</th><th>匯入時間</th><th></th></tr></thead><tbody>
+    <div class="panel"><div class="row"><div class="row phead" data-impopen role="button" tabindex="0" aria-expanded="${impShow}" style="flex:1"><h2 style="margin:0">匯入最終籤表（Excel 檔）</h2><span class="small muted">${impN}/${EVENT_ORDER.length}</span>${icon(impShow ? 'chevup' : 'chevdown')}</div><label class="btn sm">${icon('upload')}一次選擇多個檔案<input type="file" accept=".xlsx" multiple hidden data-impall></label></div>
+      ${impShow ? `<table class="list"><thead><tr><th>項目</th><th>匯入時間</th><th></th></tr></thead><tbody>
       ${EVENT_ORDER.map(ev => { const e = D.events.find(x => x.name === ev); return `<tr><td><b>${ev}</b></td><td class="small">${e ? impAt(atOf(ev), fileOf(ev)) || '已匯入' : '<span class="muted">尚未匯入</span>'}</td>
-        <td><label class="btn ghost sm">${icon('upload')}選擇檔案<input type="file" accept=".xlsx" hidden data-imp="${ev}"></label></td></tr>`; }).join('')}</tbody></table></div>
+        <td><label class="btn ghost sm">${icon('upload')}選擇檔案<input type="file" accept=".xlsx" hidden data-imp="${ev}"></label></td></tr>`; }).join('')}</tbody></table>` : ''}</div>
     <div class="panel"><h2>匯入參賽名單（Word 檔）</h2>
       <div class="row"><label class="btn ghost sm">${icon('upload')}選擇參賽名單<input type="file" accept=".docx" hidden data-roster></label>
       <span class="small">${impAt(s.rosterAt, s.rosterFile)}</span></div>
       ${rosterGuess.length ? `<p class="small">籤表隊名與名單寫法不同，已依校名對應，請確認：${esc(rosterGuess.join('、'))}</p>` : ''}
       ${rosterMiss.length ? `<p class="small" style="color:var(--red)">名單中找不到以下隊伍，排點時請直接輸入姓名：${esc(rosterMiss.join('、'))}</p>` : ''}</div>
-    <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>
-    <div class="panel"><h2>更正姓名</h2>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="rnfrom" placeholder="原本" maxlength="20" style="width:120px"><span>→</span><input id="rnto" placeholder="改成" maxlength="20" style="width:120px"><button class="btn sm" data-rename>更正</button></div></div>
     <div class="panel"><h2>匯入賽程時間表（Excel 檔）</h2>
       <div class="row"><label class="btn ghost sm">${icon('upload')}選擇賽程時間表<input type="file" accept=".xlsx" hidden data-sched></label>
       <span class="small">${s.sched ? impAt(s.sched.at, s.sched.file) : ''}</span></div></div>
     ${aclPanel(s)}
     <div class="panel"><div class="row"><h2 style="margin:0">裁判資料設定</h2><span class="spacer"></span><span class="small muted">${refSummary(s)}</span><button class="btn ghost sm" data-staffset>${icon('list')}${staffSetOpen ? '收合' : '展開'}</button></div>${staffSetOpen ? staffEditor(s, 'set') : ''}</div>
     ${parkPanel(s)}
+    <div class="panel"><h2>更正姓名</h2>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><input id="rnfrom" placeholder="原本" maxlength="20" style="width:120px"><span>→</span><input id="rnto" placeholder="改成" maxlength="20" style="width:120px"><button class="btn sm" data-rename>更正</button></div>
+      <p class="small muted" style="margin:8px 0 0">開打前、比賽中、比賽結束後都可以用。籤表、名單、點單與比賽紀錄裡的姓名會一起改；成績鎖定時要先解除。</p></div>
     <div class="panel"><h2>備份與還原</h2><div class="row">
       <button class="btn ghost" data-backup>${icon('download')}下載備份檔</button>
       <label class="btn ghost">${icon('upload')}還原備份檔<input type="file" accept=".json" hidden data-restore></label>
@@ -1457,7 +1459,8 @@ function viewSetup(s) {
         <li>下載備份檔：存下目前全部資料，每天賽程結束各下載一份</li>
         <li>還原備份檔：用備份檔覆蓋目前全部資料</li>
         <li>清除比賽紀錄：<b>會清除</b>桌次、比分、勝方簽名、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
-        <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>${feedbackPanel(s)}`;
+        <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>
+    <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>${feedbackPanel(s)}`;
 }
 /** 裁判紀錄區的勝方簽名：完賽後讀一次，存在 sigCache，不跟著即時更新 */
 const sigCache = new Map();
@@ -1770,6 +1773,7 @@ async function importRoster(file) {
 document.addEventListener('click', ev => {
   if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
   if (ev.target.closest('[data-onlineopen]')) { onlineOpen = !onlineOpen; render(); return; }
+  if (ev.target.closest('[data-impopen]')) { const n = EVENT_ORDER.filter(e => D.events.some(x => x.name === e)).length; impOpen = !(impOpen ?? n < EVENT_ORDER.length); render(); return; }
   if (ev.target.closest('[data-watchopen]')) { watchOpen = !watchOpen; render(); return; }
   if (ev.target.closest('[data-olopen]')) { olOpen = !olOpen; render(); return; }
   const fd = ev.target.closest('[data-fbdel]');
