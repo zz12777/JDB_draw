@@ -55,7 +55,7 @@ async function login(s, quiet) {
 }
 
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-doc],[data-rcload],[data-shadd],[data-shdel],[data-rfparse],[data-rfdel]'); if (!t) return;
+  const t = ev.target.closest('[data-doc],[data-rcload],[data-shadd],[data-shdel],[data-rfparse],[data-rfdel],[data-docsec],[data-rcall]'); if (!t) return;
   const s = getState(), d = t.dataset;
   if (d.doc) { docsClick(d, s, derive(s), { units: unitsOf(s) }); return; }
   if ('rcload' in d) {

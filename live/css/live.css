@@ -821,3 +821,6 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .docs .docrow select { padding: 3px 6px; }
 
 .docs input.chg { background: #fff6d6; border-color: var(--yellow); }
+
+.docs.dlist { max-width: 560px; }
+.docs.dlist .docrow { padding: 7px 0; }
