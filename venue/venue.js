@@ -15,6 +15,7 @@ const KEY = 'jdb-venue2';
 const DEF = { panel: 1.4, long: 37, short: 14, aisle: 1 };
 let P = { ...DEF };
 try { P = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) { /* 用預設 */ }
+P.panel = DEF.panel; // 一片圍布的長度只用來畫圖，畫面上一律以片為單位
 const T = { L: 2.74, W: 1.525, H: 0.76 }; // 球桌（公尺）
 const PER = 8, COLS = 3;
 const dims = () => {
@@ -32,12 +33,8 @@ function calcView() {
       <label for="pl">一長條 8 桌</label><input id="pl" type="number" min="1" value="${P.long}"><span class="u">片</span>
       <label for="ps">一橫排 3 桌</label><input id="ps" type="number" min="1" value="${P.short}"><span class="u">片</span>
       <label for="pa">中間走道</label><input id="pa" type="number" step="0.5" min="0" value="${P.aisle}"><span class="u">片</span>
-      <label for="pp">每片長</label><input id="pp" type="number" step="0.1" min="0.5" value="${P.panel}"><span class="u">公尺</span>
     </div>
     <div class="vres">每桌直向約 <b>${f1(d.perL)}</b> 片、橫向約 <b>${f1(d.perS)}</b> 片<br>
-      約 <b>${f1(d.pitch)}</b> × <b>${f1(d.w)}</b> 公尺<br>
-      前後兩桌桌邊相距約 <b>${f1(d.gap)}</b> 公尺<br>
-      球桌兩端到圍布各約 <b>${f1(d.end)}</b> 公尺<br>
       圍布總數約 <b>${totalPanels()}</b> 片</div>
     ${cellSvg(d)}`;
 }
@@ -55,16 +52,16 @@ function cellSvg(d) {
     <g stroke="#1c3f99" stroke-width="1.5">${ticks(W, d.perS, true)}${ticks(Hh, d.perL, false)}</g>
     <rect x="${tx}" y="${ty}" width="${T.L * s}" height="${T.W * s}" fill="#1f4fa8" stroke="#fff" stroke-width="1.5"/>
     <line x1="${cx}" y1="${ty - 0.15 * s}" x2="${cx}" y2="${ty + T.W * s + 0.15 * s}" stroke="#14233b" stroke-width="2"/>
-    <rect x="${cx + 3}" y="${ty + T.W * s - 0.3 * s}" width="${0.28 * s}" height="${0.28 * s}" fill="#fff" stroke="#14233b"/>
-    <rect x="${cx - 3 - 0.28 * s}" y="${ty + 0.02 * s}" width="${0.28 * s}" height="${0.28 * s}" fill="#fff" stroke="#14233b"/>
+    <rect x="${cx + 3}" y="${ty + T.W * s - 2}" width="${0.3 * s}" height="7" fill="#fff" stroke="#14233b"/>
+    <rect x="${cx - 3 - 0.3 * s}" y="${ty - 5}" width="${0.3 * s}" height="7" fill="#fff" stroke="#14233b"/>
     <rect x="${cx - 0.22 * s}" y="${chairY}" width="${0.45 * s}" height="${0.45 * s}" fill="#c9ced6" stroke="#2b2f36"/>
     <rect x="${cx - 0.2 * s}" y="${trayY}" width="${0.4 * s}" height="${0.3 * s}" fill="#d23b2f"/>
-    <text x="${ox + W / 2}" y="${oy - 10}" text-anchor="middle">橫向 ${f1(d.perS)} 片 ${f1(d.w)} 公尺</text>
-    <text x="${ox + W + 12}" y="${oy + Hh / 2}" text-anchor="middle" transform="rotate(90 ${ox + W + 12} ${oy + Hh / 2})">直向 ${f1(d.perL)} 片 ${f1(d.pitch)} 公尺</text>
-    <text x="${cx}" y="${ty + T.W * s + 0.15 * s + 16}" text-anchor="middle" fill="#14233b">球桌 2.74 × 1.525</text>
+    <text x="${ox + W / 2}" y="${oy - 10}" text-anchor="middle">橫向約 ${f1(d.perS)} 片</text>
+    <text x="${ox + W + 12}" y="${oy + Hh / 2}" text-anchor="middle" transform="rotate(90 ${ox + W + 12} ${oy + Hh / 2})">直向約 ${f1(d.perL)} 片</text>
+    <text x="${cx}" y="${ty + T.W * s + 0.15 * s + 16}" text-anchor="middle" fill="#14233b">球桌</text>
     <text x="${ox + W / 2}" y="${oy + Hh + 22}" text-anchor="middle" class="m">往南是大會台</text>
   </svg>
-  <div class="vlegend small"><span><i style="background:#c9ced6"></i>裁判椅</span><span><i style="background:#d23b2f"></i>踩水盤</span><span><i style="background:#fff;border:1px solid #14233b"></i>桌號</span><span><i style="background:#1c3f99"></i>一格一片</span></div>`;
+  <div class="vlegend small"><span><i style="background:#c9ced6"></i>裁判椅</span><span><i style="background:#d23b2f"></i>踩水盤</span><span><i style="background:#fff;border:1px solid #14233b"></i>桌次紙</span><span><i style="background:#1c3f99"></i>一格一片</span></div>`;
 }
 
 // ---------------- 場佈流程與張貼清單 ----------------
@@ -73,7 +70,7 @@ $('#notes').innerHTML = `<h2>場佈流程</h2><div class="vnote">
   <h3>擺放</h3><ul>
     <li>裁判椅面向大會台，放在球桌北側</li>
     <li>踩水盤放在裁判椅後方，擦桌子抹布每桌一條</li>
-    <li>桌號貼在網子右方，兩面都要，每桌同一位置</li>
+    <li>桌次紙貼在球桌側邊，沿桌面往下直貼，在網子右邊，球桌兩側都要</li>
     <li>大會台桌子併成一長排：醫護、紀錄組、大會、報到</li>
     <li>裁判休息區：體育館綠色長板凳全部搬過來</li>
     <li>紅布條：二樓看台中央欄杆，面對大會台右邊</li>
@@ -128,7 +125,7 @@ function numTex(n) {
   g.fillStyle = '#14233b'; g.font = "700 84px 'Noto Sans TC', sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 64, 70);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-/** 球桌：藍色桌面、白線、網子、桌腳；桌號貼在網子右方，兩面各一張 */
+/** 球桌：藍色桌面、白線、網子、桌腳；桌次紙貼在球桌兩側邊，沿桌面往下，在網子右邊 */
 function table(n, x, z) {
   const g = new THREE.Group(); g.position.set(x, 0, z); world.add(g);
   box(T.L, 0.03, T.W, MAT.blue, 0, T.H - 0.03, 0, g);
@@ -137,10 +134,10 @@ function table(n, x, z) {
   box(0.02, 0.15, T.W + 0.3, M('#f5f5f5'), 0, T.H, 0, g);
   [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => box(0.06, T.H - 0.03, 0.06, MAT.leg, a * (T.L / 2 - 0.3), 0, b * (T.W / 2 - 0.15), g));
   const mat = new THREE.MeshBasicMaterial({ map: numTex(n) });
-  // 東面（從東邊看右手是北）、西面（從西邊看右手是南）
-  [[1, -1], [-1, 1]].forEach(([sx, sz]) => {
+  // 南側（從南邊看網子右邊是東）、北側（從北邊看網子右邊是西）
+  [[1, 1], [-1, -1]].forEach(([sx, sz]) => {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), mat);
-    p.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2; p.position.set(sx * 0.02, T.H + 0.2, sz * (T.W / 2 - 0.2)); g.add(p);
+    p.rotation.y = sz > 0 ? 0 : Math.PI; p.position.set(sx * 0.2, T.H - 0.15, sz * (T.W / 2 + 0.006)); g.add(p);
   });
   return g;
 }
@@ -178,7 +175,7 @@ function build() {
   const wallH = 4.2;
   [Z(0), Z(hallD)].forEach(z => { box(hallW, 1.4, 0.2, MAT.wallBlue, 0, 0, z); box(hallW, wallH - 1.4, 0.2, MAT.wall, 0, 1.4, z); });
   [X(0), X(hallW)].forEach(x => { box(0.2, 1.4, hallD, MAT.wallBlue, x, 0, 0); box(0.2, wallH - 1.4, hallD, MAT.wall, x, 1.4, 0); });
-  [[X(1.6), Z(1.6)], [X(hallW - 1.6), Z(1.6)], [X(1.6), Z(hallD - 1.6)], [X(hallW - 1.6), Z(hallD - 1.6)]].forEach(([x, z]) => { box(3, 0.05, 3, MAT.stair, x, 0, z); label('樓梯', x, 1.2, z, { size: 0.55 }); });
+  [[X(1.6), Z(1.6)], [X(hallW - 1.6), Z(1.6)], [X(1.6), Z(hallD - 1.6)], [X(hallW - 1.6), Z(hallD - 1.6)]].forEach(([x, z]) => { box(3, 0.05, 3, MAT.stair, x, 0, z); });
   // 二樓看台（東西兩側）
   const standD = hallD - 8;
   [[X(-1.6), -1], [X(hallW + 1.6), 1]].forEach(([x, s]) => {
@@ -218,8 +215,8 @@ function build() {
   box(sw * segs.length, 0.74, 0.8, MAT.desk, 0, 0, zd + 1.2);
   segs.forEach((t, i) => label(t, (i - 1.5) * sw, 1.35, zd + 1.2, { size: 0.45 }));
   label('G 大會台', 0, 3.0, zd + 1.2, { color: '#1e4b8f' });
-  for (let i = 0; i < 4; i++) box(4.5, 0.42, 0.35, MAT.green, (i % 2 ? 3 : -3), 0, zd + 3.8 + Math.floor(i / 2) * 1.1);
-  label('裁判休息區', 0, 1.4, zd + 4.3, { size: 0.55 });
+  for (let i = 0; i < 8; i++) box(2.4, 0.42, 0.3, MAT.green, (i % 2 ? 1.6 : -1.6), 0, zd + 3.0 + Math.floor(i / 2) * 0.8);
+  label('裁判休息區', 0, 1.4, zd + 4.2, { size: 0.55 });
   box(0.6, 1.0, 0.5, MAT.dark, X(hallW - 4.5), 0, zd + 4.5); label('音響', X(hallW - 4.5), 1.6, zd + 4.5, { size: 0.5 });
   // 牆上張貼：賽程圖在東牆靠大會台那端
   const zD = zB - 4;
@@ -227,8 +224,6 @@ function build() {
   label('E 請勿飲食', X(hallW - 0.6), 2.2, Z(north + d.len * 0.2), { color: '#b4231b', size: 0.5 });
   label('男廁', X(-0.2), 2.0, Z(north + d.len * 0.3), { size: 0.55 });
   label('女廁', X(-0.2), 2.0, Z(north + d.len * 0.72), { size: 0.55 });
-  label('冰水', X(-0.2), 2.0, Z(north + 0.4), { size: 0.5 });
-  label('北', 0, 0.3, Z(-1.2), { size: 0.6, bg: 'rgba(30,75,143,.9)', color: '#fff' });
   labels.forEach(s => { s.visible = $('#lbl').checked; });
   legend();
 }
@@ -270,7 +265,7 @@ document.addEventListener('click', ev => {
 });
 $('#lbl').addEventListener('change', ev => labels.forEach(s => { s.visible = ev.target.checked; }));
 document.addEventListener('change', ev => {
-  const m = { pp: 'panel', pl: 'long', ps: 'short', pa: 'aisle' }[ev.target.id]; if (!m) return;
+  const m = { pl: 'long', ps: 'short', pa: 'aisle' }[ev.target.id]; if (!m) return;
   const v = Number(ev.target.value); if (!(v > 0) && !(m === 'aisle' && v === 0)) return;
   P[m] = v; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* 無法暫存 */ }
   calcView(); build();
