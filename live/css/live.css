@@ -716,8 +716,11 @@ main.bookmode .sbox + div { display: none; }
 .srch .sev b { display: block; }
 .srch .snm.st { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
 .srch .snm.st .vs { margin: 1px 0; }
-.srch .snm.si { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.srch .sside { display: inline-flex; flex-direction: column; line-height: 1.35; white-space: nowrap; }
+.srch .snm.si { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.srch .snm.si .vs { margin: 1px 0; }
+/* 個人賽：校名與姓名同一行，放不下才換行；vs 在兩邊中間 */
+.srch .sside { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; line-height: 1.35; }
+.srch .sside > span { white-space: nowrap; }
 .srch .sside .muted { font-size: 12px; }
 .srch .swh { width: 1%; white-space: nowrap; text-align: right; line-height: 1.4; }
 

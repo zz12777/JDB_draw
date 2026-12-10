@@ -56,7 +56,7 @@ function render() {
     <section class="hero"><img src="${base}live/img/logo.png" alt="" data-brand>
       <div><h2>交大盃籌辦資源</h2>
         ${st.until ? `<p>你的管理員權限到 ${fmtDate(st.until)} 為止。</p>` : ''}
-        <div class="row" style="margin-top:12px"><label class="btn ghost">${icon('upload')}選擇圖片<input type="file" accept="image/*" hidden id="vf"></label></div></div></section>
+        <div class="row" style="margin-top:12px"><label class="btn ghost">${icon('upload')}選擇圖片<input type="file" accept="image/*" hidden id="vf"></label>${cr.saved && cr.saved.logo ? `<button class="btn ghost" data-vshare title="LINE、臉書分享連結時顯示的圖">${icon('download')}分享縮圖</button>` : ''}</div></div></section>
 
     <div class="sys">
       <div class="panel"><span class="when">報名截止後到賽前</span><h2>${icon('bracket')}抽籤系統</h2>
@@ -242,6 +242,8 @@ document.addEventListener('click', async ev => {
     catch (err) { toast(/permission/i.test(err.message) ? '儲存失敗：資料庫規則尚未更新' : `儲存失敗：${err.message}`); }
     return;
   }
+  // 分享縮圖：LINE、臉書抓的是網站上的固定圖檔（live/img/share.png），下載後交給維護者換上
+  if ('vshare' in d) { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600); g.drawImage(img, 0, 0, 600, 600); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'share.png'; a.click(); }; img.src = cr.saved.logo; return; }
   if ('vreset' in d) { try { db.goOnline(database); await db.remove(db.ref(database, 'branding')); refreshBrand(null); location.reload(); } catch (err) { toast(`失敗：${err.message}`); } return; }
   if ('signin' in d) au.signInWithPopup(auth, new au.GoogleAuthProvider()).catch(err => toast(`登入失敗：${err.message}`));
   else if ('signout' in d) { ev.preventDefault(); au.signOut(auth); }
