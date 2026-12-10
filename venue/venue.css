@@ -20,3 +20,6 @@
 .vnote h3 { margin: 10px 0 2px; font-size: 15px; color: var(--blue); }
 .vnote .k { display: inline-block; min-width: 18px; font-weight: 700; color: #b4231b; }
 .vcalc .u { font-size: 13px; color: var(--muted, #667); }
+.vcell { width: 100%; max-width: 320px; display: block; margin: 12px auto 4px; font-size: 12px; fill: #1e4b8f; }
+.vcell .m { fill: #667; }
+.vcalc label { white-space: nowrap; }
