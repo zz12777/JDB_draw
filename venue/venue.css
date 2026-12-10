@@ -1,0 +1,22 @@
+/* 場佈地圖 */
+.vmain { max-width: 1400px; }
+.vwrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .vwrap { grid-template-columns: 1fr; } }
+.vview { padding: 10px; }
+.vbar { gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.vchk { display: inline-flex; align-items: center; gap: 4px; }
+#stage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 78vh; background: #e9eef6; border-radius: 8px; overflow: hidden; touch-action: none; }
+#stage canvas { display: block; width: 100%; height: 100%; }
+.vtip { position: absolute; left: 10px; bottom: 10px; max-width: 70%; background: rgba(20, 35, 59, .88); color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 13px; line-height: 1.5; pointer-events: none; }
+.vlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
+.vlegend span { display: inline-flex; align-items: center; gap: 5px; }
+.vlegend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+.vside .panel h2 { margin-top: 0; }
+.vcalc { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center; font-size: 14px; }
+.vcalc input { width: 76px; padding: 3px 6px; }
+.vres { margin-top: 10px; padding: 8px 10px; background: #f4f7fc; border-radius: 8px; font-size: 14px; line-height: 1.8; }
+.vres b { color: var(--blue); font-size: 16px; }
+.vnote ol, .vnote ul { margin: 4px 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.7; }
+.vnote h3 { margin: 10px 0 2px; font-size: 15px; color: var(--blue); }
+.vnote .k { display: inline-block; min-width: 18px; font-weight: 700; color: #b4231b; }
+.vcalc .u { font-size: 13px; color: var(--muted, #667); }

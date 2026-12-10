@@ -59,7 +59,7 @@ function render() {
         <div class="row" style="margin-top:12px"><label class="btn ghost">${icon('upload')}選擇圖片<input type="file" accept="image/*" hidden id="vf"></label>${cr.saved && cr.saved.logo ? `<button class="btn ghost" data-vshare title="LINE、臉書分享連結時顯示的圖">${icon('download')}分享縮圖</button>` : ''}</div></div></section>
 
     <div class="sys">
-      <div class="panel"><span class="when">報名截止後到賽前</span><h2>${icon('bracket')}抽籤系統</h2>
+      <div class="panel"><span class="when">報名截止後到賽前</span><h2>${icon('bracket')}賽前準備</h2>
         <ul>
           <li>上傳報名表單回應，整理各項目名單</li>
           <li>名單校正，統一校名寫法、檢查重複報名</li>
@@ -70,9 +70,11 @@ function render() {
           <li>產生點單 Word 與 PDF</li>
           <li>估算並下載賽程時間表 Excel</li>
           <li>猛將資料庫可查詢歷屆名次</li>
+          <li>文件：QR code、生僻字表、小紙條、繳費證明、簽到表</li>
+          <li>場佈地圖：立體場地、圍布與桌距</li>
         </ul>
         <p class="small muted">資料只存在使用中的電腦，換電腦前請先在系統內儲存專案檔。</p>
-        <div class="links">${link('抽籤系統', URLS.draw)}</div></div>
+        <div class="links">${link('抽籤系統', URLS.draw)}${link('文件', base + 'docs/')}${link('場佈地圖', base + 'venue/')}</div></div>
 
       <div class="panel"><span class="when">比賽當日</span><h2>${icon('tables')}當日賽務系統</h2>
         <ul>
@@ -102,7 +104,6 @@ function render() {
 
     <div class="panel"><h2>相關資源</h2><div class="res">
       <a href="${base}guide/"><b>系統功能總覽與注意事項</b><span>各頁面功能、當日流程與注意事項</span></a>
-      <a href="${base}docs/"><b>賽前文件</b><span>即時賽程 QR code、生僻字表、空白球桌圖、場次與拆桌小紙條</span></a>
       <a href="https://docs.google.com/spreadsheets/d/1oXrar8-PJ2dkPQxfqPcpRjuZymbHljeCh486AXuX5Cc/edit?usp=sharing" target="_blank" rel="noopener"><b>猛將資料庫試算表</b><span>歷屆名次，請用交大盃信箱開啟編輯</span></a>
       <a href="https://docs.google.com/presentation/d/1aShjDmIyPohnXjChnB2U_LsyDY85MJUb/edit?usp=sharing&amp;ouid=101657985704309911789&amp;rtpof=true&amp;sd=true" target="_blank" rel="noopener"><b>團體賽互咬計算簡報</b><span>預賽同勝場的名次算法，僅供內部參考</span></a>
       <a href="https://forms.gle/2qHN331qs5mY14m78" target="_blank" rel="noopener"><b>問題回報與建議</b><span>系統問題或改進建議</span></a>
