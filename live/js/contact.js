@@ -1,4 +1,4 @@
-// 聯繫我們：公開頁面底部的按鈕，想做自己賽務系統的人留下稱呼、信箱與需求，存進資料庫 contact（只有管理員讀得到）。
+// 聯繫我們：公開頁面底部的按鈕，想做自己賽務系統的人留下信箱（必填）與稱呼、需求（選填），存進資料庫 contact（只有管理員讀得到）。
 // 送出前先匿名登入，資料庫規則限制同一個身分 1 分鐘只能送一則。
 import { FIREBASE } from './config.js';
 import { anon } from './anon.js';
@@ -18,7 +18,7 @@ function draw() {
   host().innerHTML = `<div class="modal-bg ctbg"><div class="modal" style="width:min(520px,100%)"><div class="row"><h2>聯繫我們</h2><span class="spacer"></span><button class="btn ghost sm" data-ctx aria-label="關閉" title="關閉">${X}</button></div>
     ${done ? '<p style="margin:8px 0 4px">已收到，我們會再用信箱跟你聯繫，謝謝！</p>' : `<p style="margin:4px 0 12px">比賽報名、抽籤、當天賽務、即時成績，也想要做一個屬於自己的賽務系統嗎？</p>
     <div class="ctf"><label for="ctn">怎麼稱呼你？</label><input id="ctn" maxlength="30" autocomplete="name">
-    <label for="ctmail">聯絡 mail</label><input id="ctmail" type="email" maxlength="100" autocomplete="email">
+    <label for="ctmail">聯絡 mail<span class="req">*</span></label><input id="ctmail" type="email" maxlength="100" autocomplete="email">
     <label for="ctd">需求簡單說明</label><textarea id="ctd" rows="4" maxlength="500" placeholder="什麼賽事、想要的功能⋯"></textarea></div>
     <p id="cterr" class="small" style="color:var(--red);margin:6px 0 0" hidden></p>
     <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" data-ctsend>送出</button></div>`}</div></div>`;
@@ -29,14 +29,14 @@ function err(t) { const e = document.getElementById('cterr'); e.textContent = t;
 
 async function send(btn) {
   const n = document.getElementById('ctn').value.trim(), m = document.getElementById('ctmail').value.trim(), d = document.getElementById('ctd').value.trim();
-  if (!n || !m || !d) return err('請填寫全部欄位');
+  if (!m) return err('請填寫聯絡 mail');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return err('信箱格式不正確');
   err(''); btn.disabled = true;
   try {
     if (!LOCAL) {
       const { uid, token } = await anon();
       const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-      const body = { n: n.slice(0, 30), m: m.slice(0, 100), d: d.slice(0, 500), p: location.pathname.slice(0, 200), u: uid, ts: { '.sv': 'timestamp' } };
+      const body = { ...(n ? { n: n.slice(0, 30) } : {}), m: m.slice(0, 100), ...(d ? { d: d.slice(0, 500) } : {}), p: location.pathname.slice(0, 200), u: uid, ts: { '.sv': 'timestamp' } };
       const r = await fetch(`${FIREBASE.databaseURL}/.json?auth=${token}`, { method: 'PATCH', body: JSON.stringify({ [`contact/${id}`]: body, [`cts/${uid}`]: { '.sv': 'timestamp' } }) });
       if (!r.ok) throw new Error(r.status);
     }

@@ -21,7 +21,12 @@ function loadPub() {
     const el = document.getElementById('fbpub'); if (el) el.innerHTML = pubHtml();
   }).catch(() => {});
 }
-const pubHtml = () => (pub && pub.length ? `<h3 style="margin:16px 0 6px;font-size:15px">大家的問題與建議</h3>${pub.map(x => `<div class="fbq"><div class="q">${esc(x.t)}</div>${x.r ? `<div class="a"><b>主辦方</b>${esc(x.r)}</div>` : ''}</div>`).join('')}` : '');
+let pubOpen = false;
+const fmtT = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const CHEV = up => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${up ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'}" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+/** 公開的回饋：點開「紀錄」才顯示；回饋標時間，主辦方回應用藍框區分 */
+const pubHtml = () => (pub && pub.length ? `<button class="fbrec" data-fbrec aria-expanded="${pubOpen}">紀錄（${pub.length}）${CHEV(pubOpen)}</button>
+  ${pubOpen ? pub.map(x => `<div class="fbq"><div class="qh">${fmtT(x.ts)}</div><div class="q">${esc(x.t)}</div>${x.r ? `<div class="a"><div class="ah">主辦方回應</div>${esc(x.r)}</div>` : ''}</div>`).join('') : ''}` : '');
 function host() {
   let h = $('#fbm');
   if (!h) { h = document.createElement('div'); h.id = 'fbm'; document.body.appendChild(h); }
@@ -33,7 +38,7 @@ function draw() {
   h.hidden = false;
   h.innerHTML = `<div class="modal-bg fbbg"><div class="modal" style="width:min(520px,100%)"><div class="row"><h2>問題與建議回報</h2><span class="spacer"></span><button class="btn ghost sm" data-fbx aria-label="關閉" title="關閉"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
     ${done ? '<p style="margin:8px 0 4px">我們已收到你的回饋，謝謝！</p>'
-    : `<p style="margin:4px 0 8px">對於此交大盃網頁有什麼建議或是發現什麼問題嗎？</p><textarea id="fbt" rows="5" style="width:100%"></textarea><p id="fbover" class="small" style="color:var(--red);margin:4px 0 0" hidden>最多 100 字</p>
+    : `<p style="margin:4px 0 8px">對於本屆交大盃流程、系統介面等有什麼建議，或是發現什麼問題嗎？</p><textarea id="fbt" rows="5" style="width:100%"></textarea><p id="fbover" class="small" style="color:var(--red);margin:4px 0 0" hidden>最多 100 字</p>
       <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" data-fbsend>送出</button></div>`}<div id="fbpub">${pubHtml()}</div></div></div>`;
   const t = $('#fbt'); if (t) t.focus();
 }
@@ -66,6 +71,7 @@ document.addEventListener('click', ev => {
   if (ev.target.classList.contains('fbbg')) return close();
   const b = ev.target.closest('button'); if (!b) return;
   if ('fb' in b.dataset) { draw(); loadPub(); }
+  else if ('fbrec' in b.dataset) { pubOpen = !pubOpen; const el = document.getElementById('fbpub'); if (el) el.innerHTML = pubHtml(); }
   else if ('fbx' in b.dataset) close();
   else if ('fbsend' in b.dataset) send(b);
 });

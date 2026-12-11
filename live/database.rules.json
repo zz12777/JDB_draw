@@ -666,15 +666,15 @@
       ],
       "$id": {
         ".write": "auth != null && !data.exists() && newData.exists()",
-        ".validate": "newData.hasChildren(['n', 'm', 'd', 'ts', 'u']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('u').val() == auth.uid && newData.parent().parent().child('cts').child(auth.uid).val() == now",
+        ".validate": "newData.hasChildren(['m', 'ts', 'u']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('u').val() == auth.uid && newData.parent().parent().child('cts').child(auth.uid).val() == now",
         "n": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+          ".validate": "newData.isString() && newData.val().length <= 30"
         },
         "m": {
           ".validate": "newData.isString() && newData.val().length <= 100 && newData.val().matches(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/)"
         },
         "d": {
-          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+          ".validate": "newData.isString() && newData.val().length <= 500"
         },
         "p": {
           ".validate": "newData.isString() && newData.val().length <= 200"

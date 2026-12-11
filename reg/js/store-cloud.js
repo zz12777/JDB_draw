@@ -74,36 +74,63 @@ let lastJson = '';
 const refresh = () => { clearTimeout(timer); timer = setTimeout(() => { assemble(); const j = JSON.stringify(state); if (j === lastJson) return; lastJson = j; emit(); }, 30); };
 
 // ---------------- 讀取 ----------------
-db.onValue(R('settings'), s => { raw.settings = s.val(); refresh(); });
-db.onValue(R('pub'), s => { raw.pub = s.val() || {}; refresh(); });
-let offs = [];
-const own = new Map(); // 一般帳號：每筆自己能管理的報名各自訂閱
-const clearOwn = () => { own.forEach(o => o.forEach(f => f())); own.clear(); };
-function watchMine(ids) {
-  [...own.keys()].filter(id => !ids.includes(id)).forEach(id => { own.get(id).forEach(f => f()); own.delete(id); delete raw.priv[id]; delete raw.acl[id]; });
-  ids.filter(id => !own.has(id)).forEach(id => own.set(id, [
-    db.onValue(R(`priv/${id}`), s => { raw.priv[id] = s.val(); refresh(); }, () => {}),
-    db.onValue(R(`acl/${id}`), s => { raw.acl[id] = s.val(); refresh(); }, () => {}),
-  ]));
+// 免費方案整個資料庫最多同時 100 個連線，所以一般報名者不保持連線：
+// 每 30 秒（頁面在前景時）連上去讀一次就斷線，送出或修改後馬上再讀一次。管理員維持即時連線。
+const POLL = 30000;
+let users = 0;
+/** 需要連線時才連上，全部用完就斷線 */
+async function use(fn) {
+  if (users++ === 0) db.goOnline(database);
+  try { return await fn(); } finally { if (--users === 0) db.goOffline(database); }
+}
+const val = async p => { try { return (await db.get(R(p))).val(); } catch (e) { return undefined; } };
+let live = false, offs = [], pullN = 0, writing = 0;
+async function pull() {
+  if (live) return;
+  const n = ++pullN, mk = user.email ? keyOf(user.email) : '';
+  const got = await use(async () => {
+    const [settings, pub, mine] = await Promise.all([val('settings'), val('pub'), mk ? val(`mine/${mk}`) : null]);
+    const ids = Object.keys(mine || {});
+    const pa = await Promise.all(ids.map(id => Promise.all([val(`priv/${id}`), val(`acl/${id}`)])));
+    return { settings, pub, ids, pa };
+  });
+  if (n !== pullN || live || writing) return; // 之後又讀過一次、正在寫入，或已改成管理員即時模式
+  if (got.settings !== undefined) raw.settings = got.settings;
+  if (got.pub !== undefined) raw.pub = got.pub || {};
+  raw.priv = {}; raw.acl = {};
+  got.ids.forEach((id, i) => { const [pv, acl] = got.pa[i]; if (pv) raw.priv[id] = pv; if (acl) raw.acl[id] = acl; });
   refresh();
 }
+let pollT = null;
+const schedule = () => { clearTimeout(pollT); if (!live) pollT = setTimeout(() => { if (document.visibilityState === 'visible') pull().finally(schedule); else schedule(); }, POLL); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !live) { pull(); schedule(); } });
 
+/** 管理員：即時連線 */
+function goLive() {
+  if (live) return;
+  live = true; clearTimeout(pollT); users++; db.goOnline(database);
+  const on = (p, f) => offs.push(db.onValue(R(p), s => { f(s.val()); refresh(); }, () => {}));
+  on('settings', v => { raw.settings = v; }); on('pub', v => { raw.pub = v || {}; });
+  on('staff', v => { raw.staff = v; }); on('priv', v => { raw.priv = v || {}; }); on('acl', v => { raw.acl = v || {}; });
+}
+function stopLive() {
+  if (!live) return;
+  offs.forEach(f => f()); offs = []; live = false;
+  if (--users === 0) db.goOffline(database);
+}
+
+db.goOffline(database);
+pull(); schedule();
 au.onAuthStateChanged(auth, async u => {
-  offs.forEach(f => f()); offs = []; clearOwn(); raw.priv = {}; raw.acl = {};
   Object.assign(user, { ready: true, email: u ? u.email : '', uid: u ? u.uid : '', admin: false });
   if (u) {
     user.admin = ADMINS.includes(u.email);
     if (!user.admin) {
-      try { const v = (await db.get(db.ref(database, `admins/${keyOf(u.email)}`))).val(); user.admin = !!v && v.until > Date.now(); } catch (e) { /* 不是管理員 */ }
-    }
-    if (user.admin) {
-      offs.push(db.onValue(R('staff'), s => { raw.staff = s.val(); refresh(); }, () => {}));
-      offs.push(db.onValue(R('priv'), s => { raw.priv = s.val() || {}; refresh(); }, () => {}));
-      offs.push(db.onValue(R('acl'), s => { raw.acl = s.val() || {}; refresh(); }, () => {}));
-    } else {
-      offs.push(db.onValue(R(`mine/${keyOf(u.email)}`), s => watchMine(Object.keys(s.val() || {})), () => {}));
+      const v = await use(() => val(`admins/${keyOf(u.email)}`)); user.admin = !!v && v.until > Date.now();
     }
   }
+  if (user.admin) goLive();
+  else { stopLive(); raw.staff = null; raw.priv = {}; raw.acl = {}; await pull(); schedule(); }
   refresh(); uemit();
 });
 
@@ -118,7 +145,7 @@ const privEnt = e => (/團$/.test(e.ev)
 const tlOf = s => { const t = s.timeline || {}, n = v => { const x = Date.parse(v); return Number.isNaN(x) ? 0 : x; }; return { open: n(t.open), close: n(t.close), edit: n(t.editClose || t.close) }; };
 
 /** 清除全部報名資料（測試後或新的一屆開始前；設定保留） */
-export const wipeRegs = () => db.update(R(), { pub: null, priv: null, acl: null, mine: null, rl: null });
+export const wipeRegs = () => use(() => db.update(R(), { pub: null, priv: null, acl: null, mine: null, rl: null })).finally(pull);
 
 export function update(fn) {
   const before = state, next = JSON.parse(JSON.stringify(state));
@@ -169,7 +196,8 @@ export function update(fn) {
   if (created) up[`rl/${user.uid}`] = SV;
   if (!Object.keys(up).length) return Promise.resolve();
   state = next; emit();
-  return db.update(R(), up).catch(err => {
+  writing++;
+  return use(() => db.update(R(), up)).finally(() => { writing--; }).then(() => pull()).catch(err => {
     assemble(); emit();
     const msg = /permission/i.test(err.message || '') ? (created ? '送出失敗：請稍候 30 秒再送出，或報名尚未開放' : '儲存失敗：可能已超過修改期限，或沒有權限') : `儲存失敗：${err.message}`;
     alert(msg);

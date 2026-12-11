@@ -74,7 +74,7 @@ function render() {
           <li>文件：QR code、生僻字表、小紙條、繳費證明、簽到表</li>
           <li>場佈地圖：立體場地、圍布與桌距</li>
         </ul>
-        <p class="small muted">資料只存在使用中的電腦，換電腦前請先在系統內儲存專案檔。</p>
+        <p class="small muted">抽籤系統資料只存在使用中的電腦，換電腦前請先在系統內儲存專案檔。</p>
         <div class="links">${link('抽籤系統', URLS.draw)}${link('文件', base + 'docs/')}${link('場佈地圖', base + 'venue/')}</div></div>
 
       <div class="panel"><span class="when">比賽當日</span><h2>${icon('tables')}當日賽務系統</h2>
@@ -119,7 +119,8 @@ function render() {
 // ---------------- 問題與建議回報、聯繫我們 ----------------
 // 即時賽程、線上點單送來的回饋（feedback；第十三屆以前的在 t13/feedback）與聯繫我們（contact）。
 // 回覆與勾選公開存在 fbmeta，公開的另存一份到 fbpub，給即時賽程的「問題與建議回報」視窗顯示。
-const msg = { fb: null, meta: {}, ct: null, ctOpen: false };
+const msg = { fb: null, meta: {}, ct: null, ctOpen: false, fbOpen: false, admOpen: false };
+const phead = (k, title, open) => `<div class="row phead" data-popen="${k}" role="button" tabindex="0" aria-expanded="${open}"><h2 style="margin:0">${title}</h2><span class="spacer"></span>${icon(open ? 'chevup' : 'chevdown')}</div>`;
 /** 有期限的管理員讀寫完就斷線，不佔資料庫同時連線名額 */
 async function once(fn) {
   if (!st.base) db.goOnline(database);
@@ -135,7 +136,9 @@ async function loadMsgs() {
 const fmtDT = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 function msgPanel() {
   if (!msg.fb) return '<div class="panel"><h2>問題與建議回報</h2><p class="small muted">讀取中</p></div>';
-  return `<div class="panel"><h2>問題與建議回報（${msg.fb.length}）</h2>
+  const head = phead('fbOpen', `問題與建議回報（${msg.fb.length}）`, msg.fbOpen);
+  if (!msg.fbOpen) return `<div class="panel">${head}</div>`;
+  return `<div class="panel">${head}
     ${msg.fb.length ? msg.fb.map(x => { const m = msg.meta[x.id] || {};
       return `<div class="fbi"><div class="row"><span class="small muted">${fmtDT(x.ts)}</span><span class="spacer"></span>
         <label class="small"><input type="checkbox" data-fbpub="${esc(x.id)}" ${m.pub ? 'checked' : ''}>公開</label>
@@ -145,9 +148,9 @@ function msgPanel() {
 }
 function contactPanel() {
   if (!msg.ct) return '';
-  const head = `<div class="row phead" data-ctopen role="button" tabindex="0" aria-expanded="${msg.ctOpen}"><h2 style="margin:0">聯繫我們（${msg.ct.length}）</h2><span class="spacer"></span>${icon(msg.ctOpen ? 'chevup' : 'chevdown')}</div>`;
+  const head = phead('ctOpen', `聯繫我們（${msg.ct.length}）`, msg.ctOpen);
   if (!msg.ctOpen) return `<div class="panel">${head}</div>`;
-  return `<div class="panel">${head}${msg.ct.length ? `<table class="list" style="margin-top:10px"><tbody>${msg.ct.map(x => `<tr><td class="small nowrap">${fmtDT(x.ts)}</td><td class="nowrap">${esc(x.n)}<br><a class="small" href="mailto:${esc(x.m)}">${esc(x.m)}</a></td><td style="white-space:pre-wrap">${esc(x.d)}</td><td><button class="btn ghost sm" data-ctdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">還沒有人留言。</p>'}</div>`;
+  return `<div class="panel">${head}${msg.ct.length ? `<table class="list" style="margin-top:10px"><tbody>${msg.ct.map(x => `<tr><td class="small nowrap">${fmtDT(x.ts)}</td><td class="nowrap">${x.n ? `${esc(x.n)}<br>` : ''}<a class="small" href="mailto:${esc(x.m)}">${esc(x.m)}</a></td><td style="white-space:pre-wrap">${esc(x.d)}</td><td><button class="btn ghost sm" data-ctdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">還沒有人留言。</p>'}</div>`;
 }
 /** 存回覆與公開：fbmeta 給管理員，fbpub 給大家看 */
 async function saveFb(id) {
@@ -165,7 +168,8 @@ function adminPanel() {
   const rows = Object.entries(st.list).sort((a, b) => a[1].until - b[1].until);
   const def = new Date(Date.now() + 30 * 864e5);
   const iso = `${def.getFullYear()}-${String(def.getMonth() + 1).padStart(2, '0')}-${String(def.getDate()).padStart(2, '0')}`;
-  return `<div class="panel adm"><h2>管理員</h2>
+  if (!msg.admOpen) return `<div class="panel adm">${phead('admOpen', '管理員', false)}</div>`;
+  return `<div class="panel adm">${phead('admOpen', '管理員', true)}
     <p class="small muted">管理員可以登入本頁、大會台、簽到處頁面。</p>
     <div class="row" style="margin-bottom:12px"><input type="email" id="ne" placeholder="Google 帳號信箱"><input type="text" id="nn" placeholder="暱稱（選填）" style="width:140px"><label class="small">到期日 <input type="date" id="nd" value="${iso}"></label><button class="btn" data-add>加入</button></div>
     ${st.error ? `<p class="small" style="color:var(--red)">${esc(st.error)}</p>` : ''}
@@ -279,7 +283,7 @@ function showQr(url) {
 }
 
 document.addEventListener('click', async ev => {
-  if (ev.target.closest('[data-ctopen]')) { msg.ctOpen = !msg.ctOpen; render(); return; }
+  const po = ev.target.closest('[data-popen]'); if (po) { const k = po.dataset.popen; msg[k] = !msg[k]; render(); return; }
   const t = ev.target.closest('button, a[data-signout]');
   if (!t) return;
   const d = t.dataset;

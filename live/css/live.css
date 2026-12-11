@@ -827,11 +827,14 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 
 .docs.dlist { max-width: 560px; }
 .docs.dlist .docrow { padding: 7px 0; }
-/* 問題與建議回報：公開問答 */
-.fbq { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; }
-.fbq .q { white-space: pre-wrap; }
-.fbq .a { white-space: pre-wrap; margin-top: 4px; padding: 6px 10px; background: var(--blue-soft, #eef3fb); border-radius: 6px; }
-.fbq .a b { color: var(--blue); margin-right: 6px; }
+/* 問題與建議回報：公開紀錄 */
+.fbrec { display: flex; align-items: center; gap: 4px; width: 100%; margin: 16px 0 4px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); font: inherit; font-weight: 700; font-size: 15px; color: var(--ink, #14233b); cursor: pointer; text-align: left; }
+.fbq { padding: 10px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.fbq .qh { font-size: 12px; color: var(--muted, #667); }
+.fbq .q { white-space: pre-wrap; margin-top: 2px; }
+.fbq .a { white-space: pre-wrap; margin: 6px 0 0 14px; padding: 6px 10px; background: #eef3fb; border-left: 3px solid var(--blue); border-radius: 0 6px 6px 0; }
+.fbq .a .ah { font-size: 12px; font-weight: 700; color: var(--blue); }
+.req { color: var(--red); margin-left: 2px; }
 /* 聯繫我們 */
 .ctfoot { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 18px 16px 28px; color: var(--muted, #667); font-size: 14px; }
 .ctf { display: grid; gap: 4px; }
