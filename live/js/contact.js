@@ -44,6 +44,9 @@ async function send(btn) {
   } catch { btn.disabled = false; err('送出失敗，請稍後再試'); }
 }
 
+/** 頁首按鈕：信封圖示加「聯繫我們」，手機只留圖示 */
+export const contactButton = (cls = 'tbtn') => `<button class="${cls}" data-ct title="聯繫我們" aria-label="聯繫我們">${MAIL}<span class="ctl">聯繫我們</span></button>`;
+
 /** 在頁面最下方放「對賽事系統感興趣？聯繫我們」 */
 export function mountContact() {
   if (document.querySelector('.ctfoot')) return;

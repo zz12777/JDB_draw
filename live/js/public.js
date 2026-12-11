@@ -13,7 +13,7 @@ const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - 
 import { mergeHistory } from './history.js';
 import { BOOK, bookHtml } from './book.js';
 import { fbButton } from './feedback.js';
-import { mountContact } from './contact.js';
+import { mountContact, contactButton } from './contact.js';
 mountContact();
 // 失物招領：今年先不公開，明年啟用時把下方 header 的 extra 改回 lostButton() + fbButton()
 import { lostButton, openLost } from './lost.js'; // eslint-disable-line no-unused-vars
@@ -29,7 +29,7 @@ function render() {
   const s = held(getState());
   // 決賽籤號要等大會台按「確定並公開」才顯示
   D = derive({ ...s, events: (s.events || []).map(e => (e.finalPub ? e : { ...e, finalPos: {} })) });
-  $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: fbButton() });
+  $('#top').innerHTML = header(s, '即時賽程', [['線上點單', 'lineup.html']], { extra: fbButton() + contactButton() });
   if (tab === 'time' && !s.sched) tab = 'sched';
   $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'time' || s.sched).map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}<span>${t}</span></button>`).join('');
   // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）

@@ -841,3 +841,4 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .ctf label { font-size: 14px; font-weight: 500; margin-top: 6px; }
 .ctf input, .ctf textarea { width: 100%; }
 .top a > .icon { margin-right: 4px; vertical-align: -2px; }
+@media (max-width: 640px) { [data-ct] .ctl { display: none; } .ctfoot [data-ct] .ctl { display: inline; } }

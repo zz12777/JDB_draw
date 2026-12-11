@@ -3,7 +3,7 @@ import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, wa
 import { getState, update, subscribe, resetDemo, DEMO, onUser, signIn, signOut } from './store.js';
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
-import { mountContact } from '../../live/js/contact.js';
+import { mountContact, contactButton } from '../../live/js/contact.js';
 mountContact();
 
 const ME_KEY = 'jdb-reg-me';
@@ -36,7 +36,7 @@ function render() {
   // 報名期間一進來就是報名表，不用先登入（送出時才登入）
   if (tab === 'reg' && view !== 'wiz' && !focus && phase(st) === 'open' && !leadsOf(st).length && (me || !DEMO)) startWiz();
   const nav = TABS.map(([k, t, ic]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic)}${t}</button>`).join('');
-  $('#top').innerHTML = header(s, '報名系統', `${me ? `<span class="who">${icon('user')}<span>${esc(me)}</span></span><button class="btn ghost sm" data-out>登出</button>` : DEMO ? '' : '<button class="btn ghost sm" data-glogin>登入</button>'}<span class="hwrap"><button class="btn ghost sm hamb" data-menu aria-label="選單" title="選單">${icon('menu')}</button>${menuOpen ? `<div class="hmenu">${nav}</div>` : ''}</span>`);
+  $('#top').innerHTML = header(s, '報名系統', `${contactButton('btn ghost sm')}${me ? `<span class="who">${icon('user')}<span>${esc(me)}</span></span><button class="btn ghost sm" data-out>登出</button>` : DEMO ? '' : '<button class="btn ghost sm" data-glogin>登入</button>'}<span class="hwrap"><button class="btn ghost sm hamb" data-menu aria-label="選單" title="選單">${icon('menu')}</button>${menuOpen ? `<div class="hmenu">${nav}</div>` : ''}</span>`);
   let body;
   if (tab === 'info') body = `<div class="panel">${infoHtml(st)}</div>`;
   else if (tab === 'qa') body = qaView(st);
