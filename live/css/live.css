@@ -838,7 +838,7 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 /* 聯繫我們 */
 .ctfoot { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 18px 16px 28px; color: var(--muted, #667); font-size: 14px; }
 .ctf { display: grid; gap: 4px; }
-.ctf label { font-size: 14px; font-weight: 500; margin-top: 6px; }
+.ctf label { display: block; font-size: 14px; font-weight: 500; margin-top: 6px; color: var(--ink, #14233b); }
 .ctf input, .ctf textarea { width: 100%; }
 .top a > .icon { margin-right: 4px; vertical-align: -2px; }
 @media (max-width: 640px) { [data-ct] .ctl { display: none; } .ctfoot [data-ct] .ctl { display: inline; } }
