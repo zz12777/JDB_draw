@@ -56,8 +56,7 @@ function render() {
   refPop(hands);
   const swN = swapList().filter(x => !x.sw.sent).length + hands.length + tkList().length;
   const due = dueNotices(s).length, rep = [...D.byId.values()].filter(m => m.status === 'reported').length;
-  const fbNew = fbNewest(s) > fbSeen;
-  const badge = k => (k === 'setup' && fbNew ? '<span class="ndot" title="有新的問題與建議回報"></span>' : k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
+  const badge = k => (k === 'notice' && due ? `<span class="badge" title="${due} 則提醒待處理">${due}</span>` : k === 'refs' && swN ? `<span class="badge" title="${swN} 則替換請求或裁判更換">${swN}</span>` : '');
   $('#tabs').innerHTML = TABS.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(TAB_ICON[k])}${t}${badge(k)}</button>`).join('');
   if (!D.events.length && tab !== 'setup') tab = 'setup';
   // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）
@@ -1488,7 +1487,7 @@ function viewSetup(s) {
         <li>還原備份檔：用備份檔覆蓋目前全部資料</li>
         <li>清除比賽紀錄：<b>會清除</b>桌次、比分、勝方簽名、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與收據</li>
         <li>清除全部資料：可勾選保留裁判資料設定、停車證與收據；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>
-    <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>${feedbackPanel(s)}`;
+    <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>`;
 }
 /** 裁判紀錄區的勝方簽名：完賽後讀一次，存在 sigCache，不跟著即時更新 */
 const sigCache = new Map();
@@ -1510,22 +1509,6 @@ function signBox(m) {
   }
   const v = sigCache.get(k);
   return `<div class="sigbox"><div class="small muted" style="margin-bottom:4px">勝方簽名</div><div data-sig="${esc(k)}">${v === undefined ? '<span class="small muted">讀取中</span>' : sigHtml(m, v)}</div></div>`;
-}
-
-/** 即時賽程「問題與建議回報」送來的回饋，新的在上面；預設收合，有新回饋時「資料設定」分頁顯示紅點 */
-let fbOpen = false;
-let fbSeen = 0;
-try { fbSeen = Number(localStorage.getItem('jdb-fb-seen')) || 0; } catch (e) { /* 略過 */ }
-const fbNewest = s => Math.max(0, ...Object.values(s.feedback || {}).map(x => x.ts || 0));
-function fbMarkSeen(s) { const n = fbNewest(s); if (n > fbSeen) { fbSeen = n; try { localStorage.setItem('jdb-fb-seen', String(n)); } catch (e) { /* 略過 */ } } }
-function feedbackPanel(s) {
-  const list = Object.entries(s.feedback || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts);
-  const d = t => { const x = new Date(t); return `${x.getFullYear()}/${x.getMonth() + 1}/${x.getDate()} ${fmtTime(t)}`; };
-  const nw = list.filter(x => x.ts > fbSeen).length;
-  if (fbOpen) fbMarkSeen(s);
-  const head = `<div class="row phead" data-fbopen role="button" tabindex="0" aria-expanded="${fbOpen}"><h2 style="margin:0">問題與建議回報（${list.length}）</h2>${nw && !fbOpen ? `<span class="ndot" title="${nw} 則新回饋"></span>` : ''}<span class="spacer"></span>${icon(fbOpen ? 'chevup' : 'chevdown')}</div>`;
-  if (!fbOpen) return `<div class="panel">${head}</div>`;
-  return `<div class="panel">${head}<div style="height:10px"></div>${list.length ? `<table class="list"><tbody>${list.map(x => `<tr><td class="small nowrap">${d(x.ts)}</td><td style="white-space:pre-wrap">${esc(x.t)}</td><td class="small muted">${esc(x.p || '')}</td><td><button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">還沒有回饋。</p>'}</div>`;
 }
 
 // ---------------- 停車證 ----------------
@@ -1799,13 +1782,10 @@ async function importRoster(file) {
 // ---------------- 事件 ----------------
 // 擬信催交：照常打開信件程式，稍後記下擬信時間（先讓連結動作完成再重畫）
 document.addEventListener('click', ev => {
-  if (ev.target.closest('[data-fbopen]')) { fbOpen = !fbOpen; if (fbOpen) fbMarkSeen(getState()); render(); return; }
   if (ev.target.closest('[data-onlineopen]')) { onlineOpen = !onlineOpen; render(); return; }
   if (ev.target.closest('[data-impopen]')) { const n = EVENT_ORDER.filter(e => D.events.some(x => x.name === e)).length; impOpen = !(impOpen ?? n < EVENT_ORDER.length); render(); return; }
   if (ev.target.closest('[data-watchopen]')) { watchOpen = !watchOpen; render(); return; }
   if (ev.target.closest('[data-olopen]')) { olOpen = !olOpen; render(); return; }
-  const fd = ev.target.closest('[data-fbdel]');
-  if (fd) { if (confirm('刪除這則回饋？')) writePaths({ [`feedback/${fd.dataset.fbdel}`]: null }).then(() => toast('已刪除')).catch(err => toast(`刪除失敗：${err.message || err}`)); return; }
   const a = ev.target.closest('a[data-mailed]'); if (!a) return;
   const id = a.dataset.mailed;
   setTimeout(() => update(st => { st.notices = st.notices || {}; st.notices.mail = { ...(st.notices.mail || {}), [id]: Date.now() }; }), 400);

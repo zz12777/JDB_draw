@@ -1,5 +1,5 @@
 // 交大盃籌辦首頁：只有管理員能看。管理員為兩個交大盃信箱，以及由它們加入、尚未到期的帳號。
-import { FIREBASE, ADMINS } from '../live/js/config.js';
+import { FIREBASE, ADMINS, ROOT } from '../live/js/config.js';
 import { esc, icon, toast, sysNav } from '../live/js/ui.js';
 import { refreshBrand } from '../live/js/brand.js';
 
@@ -34,6 +34,7 @@ au.onAuthStateChanged(auth, async user => {
     try { db.goOnline(database); const v = (await db.get(db.ref(database, `admins/${key(user.email)}`))).val(); if (v && v.until > Date.now()) { st.admin = true; st.until = v.until; } } catch (e) { /* 沒有權限 */ } finally { db.goOffline(database); }
   }
   if (st.base) db.goOnline(database);
+  if (st.admin) loadMsgs();
   if (st.base) off = db.onValue(db.ref(database, 'admins'), s => { st.list = s.val() || {}; render(); }, err => { st.error = /permission/i.test(err.message) ? '無法讀取管理員名單：資料庫規則尚未更新。請把 live/database.rules.json 的內容貼到 Firebase 的 Realtime Database 規則並發布。' : err.message; render(); });
   render();
 });
@@ -111,7 +112,53 @@ function render() {
       <a href="https://github.com/zz12777/JDB_draw" target="_blank" rel="noopener"><b>程式碼</b><span>GitHub 上的抽籤系統與當日系統</span></a>
     </div></div>
 
+    ${msgPanel()}${contactPanel()}
     ${st.base ? adminPanel() : ''}`;
+}
+
+// ---------------- 問題與建議回報、聯繫我們 ----------------
+// 即時賽程、線上點單送來的回饋（feedback；第十三屆以前的在 t13/feedback）與聯繫我們（contact）。
+// 回覆與勾選公開存在 fbmeta，公開的另存一份到 fbpub，給即時賽程的「問題與建議回報」視窗顯示。
+const msg = { fb: null, meta: {}, ct: null, ctOpen: false };
+/** 有期限的管理員讀寫完就斷線，不佔資料庫同時連線名額 */
+async function once(fn) {
+  if (!st.base) db.goOnline(database);
+  try { return await fn(); } finally { if (!st.base) db.goOffline(database); }
+}
+const val = p => db.get(db.ref(database, p)).then(x => x.val() || {}).catch(() => ({}));
+async function loadMsgs() {
+  const [fb, old, meta, ct] = await once(() => Promise.all([val('feedback'), val(`${ROOT}/feedback`), val('fbmeta'), val('contact')]));
+  msg.fb = [...Object.entries(fb).map(([id, x]) => ({ id, ...x })), ...Object.entries(old).map(([id, x]) => ({ id, old: true, ...x }))].sort((a, b) => b.ts - a.ts);
+  msg.meta = meta; msg.ct = Object.entries(ct).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts);
+  render();
+}
+const fmtDT = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function msgPanel() {
+  if (!msg.fb) return '<div class="panel"><h2>問題與建議回報</h2><p class="small muted">讀取中</p></div>';
+  return `<div class="panel"><h2>問題與建議回報（${msg.fb.length}）</h2>
+    ${msg.fb.length ? msg.fb.map(x => { const m = msg.meta[x.id] || {};
+      return `<div class="fbi"><div class="row"><span class="small muted">${fmtDT(x.ts)}</span><span class="spacer"></span>
+        <label class="small"><input type="checkbox" data-fbpub="${esc(x.id)}" ${m.pub ? 'checked' : ''}>公開</label>
+        <button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></div>
+        <div class="fbt">${esc(x.t)}</div>
+        <textarea rows="2" maxlength="500" data-fbr="${esc(x.id)}" placeholder="回覆">${esc(m.r || '')}</textarea></div>`; }).join('') : '<p class="small muted">還沒有回饋。</p>'}</div>`;
+}
+function contactPanel() {
+  if (!msg.ct) return '';
+  const head = `<div class="row phead" data-ctopen role="button" tabindex="0" aria-expanded="${msg.ctOpen}"><h2 style="margin:0">聯繫我們（${msg.ct.length}）</h2><span class="spacer"></span>${icon(msg.ctOpen ? 'chevup' : 'chevdown')}</div>`;
+  if (!msg.ctOpen) return `<div class="panel">${head}</div>`;
+  return `<div class="panel">${head}${msg.ct.length ? `<table class="list" style="margin-top:10px"><tbody>${msg.ct.map(x => `<tr><td class="small nowrap">${fmtDT(x.ts)}</td><td class="nowrap">${esc(x.n)}<br><a class="small" href="mailto:${esc(x.m)}">${esc(x.m)}</a></td><td style="white-space:pre-wrap">${esc(x.d)}</td><td><button class="btn ghost sm" data-ctdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">還沒有人留言。</p>'}</div>`;
+}
+/** 存回覆與公開：fbmeta 給管理員，fbpub 給大家看 */
+async function saveFb(id) {
+  const x = msg.fb.find(f => f.id === id); if (!x) return;
+  const pub = !!(document.querySelector(`[data-fbpub="${CSS.escape(id)}"]`) || {}).checked;
+  const r = ((document.querySelector(`[data-fbr="${CSS.escape(id)}"]`) || {}).value || '').trim().slice(0, 500);
+  msg.meta[id] = { pub, ...(r ? { r } : {}) };
+  try {
+    await once(() => db.update(db.ref(database), { [`fbmeta/${id}`]: msg.meta[id], [`fbpub/${id}`]: pub ? { t: x.t, ts: x.ts, ...(r ? { r } : {}) } : null }));
+    toast(pub ? '已存，即時賽程看得到' : '已存');
+  } catch (err) { toast(/permission/i.test(err.message) ? '儲存失敗：資料庫規則尚未更新' : `儲存失敗：${err.message}`); }
 }
 
 function adminPanel() {
@@ -196,6 +243,7 @@ document.addEventListener('input', ev => {
   if (ev.target.id === 'vb') { cr.bg = ev.target.value; paint(); }
 });
 document.addEventListener('change', async ev => {
+  if (ev.target.dataset && (ev.target.dataset.fbpub || ev.target.dataset.fbr)) { saveFb(ev.target.dataset.fbpub || ev.target.dataset.fbr); return; }
   if (ev.target.dataset && ev.target.dataset.nick) {
     try { await db.update(db.ref(database, `admins/${ev.target.dataset.nick}`), { name: ev.target.value.trim().slice(0, 30) }); toast('已更新暱稱'); } catch (err) { toast(`更新失敗：${err.message}`); }
     return;
@@ -231,10 +279,22 @@ function showQr(url) {
 }
 
 document.addEventListener('click', async ev => {
+  if (ev.target.closest('[data-ctopen]')) { msg.ctOpen = !msg.ctOpen; render(); return; }
   const t = ev.target.closest('button, a[data-signout]');
   if (!t) return;
   const d = t.dataset;
   if (d.qr) { showQr(d.qr); return; }
+  if (d.fbdel) {
+    const x = msg.fb.find(f => f.id === d.fbdel); if (!x || !confirm('刪除這則回饋？')) return;
+    try { await once(() => db.update(db.ref(database), { [`${x.old ? `${ROOT}/` : ''}feedback/${x.id}`]: null, [`fbmeta/${x.id}`]: null, [`fbpub/${x.id}`]: null })); msg.fb = msg.fb.filter(f => f !== x); render(); toast('已刪除'); }
+    catch (err) { toast(x.old ? '刪除失敗：第十三屆成績鎖定中' : `刪除失敗：${err.message}`); }
+    return;
+  }
+  if (d.ctdel) {
+    if (!confirm('刪除這則留言？')) return;
+    try { await once(() => db.remove(db.ref(database, `contact/${d.ctdel}`))); msg.ct = msg.ct.filter(c => c.id !== d.ctdel); render(); toast('已刪除'); } catch (err) { toast(`刪除失敗：${err.message}`); }
+    return;
+  }
   if ('qrclose' in d) { document.getElementById('vmodal').innerHTML = ''; return; }
   if ('vcancel' in d) { cr.img = null; drawBrand(); return; }
   if ('vsave' in d) {

@@ -5,6 +5,9 @@ import { derive as derive0, EVENT_FULL, POINTS, fmtTime, sideText } from './mode
 import { getState, subscribe, onAuth, auth, teamKey, mailKey } from './store.js';
 import { esc, $, $$, icon, toast, header, lineName, whenFree } from './ui.js';
 import { me, onMe, signIn, signOut, watch, write, myKey } from './teamcloud.js';
+import { fbButton } from './feedback.js';
+import { mountContact } from './contact.js';
+mountContact();
 
 const MAX_EDITORS = 3;
 // 決賽籤號要等大會台按「確定並公開」才算數（和即時賽程相同）
@@ -44,7 +47,7 @@ function render() {
 }
 function render0() {
   const s = getState();
-  $('#top').innerHTML = header(s, '線上點單', [['即時賽程', './']], { account: me.email ? `<a href="#" data-out title="${esc(me.email)}">登出</a>` : '' });
+  $('#top').innerHTML = header(s, '線上點單', [['即時賽程', './']], { extra: fbButton(), account: me.email ? `<a href="#" data-out title="${esc(me.email)}">登出</a>` : '' });
   const main = $('#main');
   if (!me.ready) { main.innerHTML = '<div class="panel"><p class="muted">連線中。</p></div>'; return; }
   if (!me.email) {

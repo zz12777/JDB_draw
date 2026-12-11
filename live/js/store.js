@@ -302,7 +302,6 @@ async function sdkRemote() {
         db.onValue(at('pub/calls'), s => receive('pcalls', s.val() ?? ''), fail)];
       // 停車證只有大會台與簽到處（管理員）讀得到
       if (auth.isAdmin && (ROLE === 'desk' || ROLE === 'checkin')) offs.push(db.onValue(at('parking'), s => receive('parking', s.val()), fail));
-      if (auth.isAdmin && ROLE === 'desk') offs.push(db.onValue(at('feedback'), s => receive('feedback', s.val()), fail));
       if (auth.isAdmin && ROLE === 'desk') offs.push(db.onValue(at('online'), x => { const v = x.val() || {}; onlineFns.forEach(f => f(v)); }, () => {}));
       presPut();
       emitAuth();

@@ -3,6 +3,8 @@ import { GROUPS, EVENTS, KIND, UNIT_WORD, PAY_TEXT, TL_LABEL, phase, quotaOf, wa
 import { getState, update, subscribe, resetDemo, DEMO, onUser, signIn, signOut } from './store.js';
 import { applyChange } from './changes.js';
 import { esc, $, $$, icon, toast, header, demoBar } from './ui.js';
+import { mountContact } from '../../live/js/contact.js';
+mountContact();
 
 const ME_KEY = 'jdb-reg-me';
 // 示範模式輸入信箱代替登入；連資料庫時是 Google 登入的帳號

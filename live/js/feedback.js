@@ -1,6 +1,8 @@
-// 問題與建議回報：參賽者送出的回饋存進資料庫 t13/feedback（只能新增，只有管理員讀得到）。
+// 問題與建議回報：參賽者送出的回饋存進資料庫 feedback（不分屆、只能新增，只有管理員讀得到）。
 // 送出前先匿名登入，資料庫規則限制同一個身分 1 分鐘只能送一則。
-import { FIREBASE, ROOT } from './config.js';
+// 管理員在首頁回覆並勾選公開的，存在 fbpub，視窗下方大家都看得到。
+import { FIREBASE } from './config.js';
+import { anon } from './anon.js';
 import { LOCAL } from './store.js';
 import { esc, $ } from './ui.js';
 
@@ -9,31 +11,33 @@ const LAST = 'jdb-fb-last';
 const MAX = 100;
 let done = false;
 
-const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
-let authP = null;
-/** 匿名登入（只在送出時載入，平常不影響頁面） */
-function anon() {
-  authP = authP || (async () => {
-    const [{ initializeApp }, au] = await Promise.all([import(`${SDK}firebase-app.js`), import(`${SDK}firebase-auth.js`)]);
-    const a = au.getAuth(initializeApp(FIREBASE, 'fb'));
-    if (a.authStateReady) await a.authStateReady();
-    return a.currentUser || (await au.signInAnonymously(a)).user;
-  })().catch(err => { authP = null; throw err; });
-  return authP.then(async u => ({ uid: u.uid, token: await u.getIdToken() }));
-}
-
 export const fbButton = () => `<button class="tbtn" data-fb title="問題與建議回報">${ICON}<span>問題與建議回報</span></button>`;
 
+let pub = null;
+/** 公開的問答（用 REST 讀一次，不開即時連線） */
+function loadPub() {
+  fetch(`${FIREBASE.databaseURL}/fbpub.json`).then(r => (r.ok ? r.json() : null)).then(v => {
+    pub = Object.values(v || {}).sort((a, b) => b.ts - a.ts);
+    const el = document.getElementById('fbpub'); if (el) el.innerHTML = pubHtml();
+  }).catch(() => {});
+}
+const pubHtml = () => (pub && pub.length ? `<h3 style="margin:16px 0 6px;font-size:15px">大家的問題與建議</h3>${pub.map(x => `<div class="fbq"><div class="q">${esc(x.t)}</div>${x.r ? `<div class="a"><b>主辦方</b>${esc(x.r)}</div>` : ''}</div>`).join('')}` : '');
+function host() {
+  let h = $('#fbm');
+  if (!h) { h = document.createElement('div'); h.id = 'fbm'; document.body.appendChild(h); }
+  return h;
+}
+
 function draw() {
-  const host = $('#fbm');
-  host.hidden = false;
-  host.innerHTML = `<div class="modal-bg fbbg"><div class="modal" style="width:min(520px,100%)"><div class="row"><h2>問題與建議回報</h2><span class="spacer"></span><button class="btn ghost sm" data-fbx aria-label="關閉" title="關閉"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
+  const h = host();
+  h.hidden = false;
+  h.innerHTML = `<div class="modal-bg fbbg"><div class="modal" style="width:min(520px,100%)"><div class="row"><h2>問題與建議回報</h2><span class="spacer"></span><button class="btn ghost sm" data-fbx aria-label="關閉" title="關閉"><svg class="icon" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
     ${done ? '<p style="margin:8px 0 4px">我們已收到你的回饋，謝謝！</p>'
     : `<p style="margin:4px 0 8px">對於此交大盃網頁有什麼建議或是發現什麼問題嗎？</p><textarea id="fbt" rows="5" style="width:100%"></textarea><p id="fbover" class="small" style="color:var(--red);margin:4px 0 0" hidden>最多 100 字</p>
-      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" data-fbsend>送出</button></div>`}</div></div>`;
+      <div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn" data-fbsend>送出</button></div>`}<div id="fbpub">${pubHtml()}</div></div></div>`;
   const t = $('#fbt'); if (t) t.focus();
 }
-function close() { const host = $('#fbm'); host.hidden = true; host.innerHTML = ''; done = false; }
+function close() { const h = host(); h.hidden = true; h.innerHTML = ''; done = false; }
 
 async function send(btn) {
   const t = ($('#fbt').value || '').trim();
@@ -48,11 +52,10 @@ async function send(btn) {
       try {
         const { uid, token } = await anon();
         const id = `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-        const r = await fetch(`${FIREBASE.databaseURL}/${ROOT}.json?auth=${token}`, { method: 'PATCH', body: JSON.stringify({ [`feedback/${id}`]: { ...body, u: uid }, [`fbts/${uid}`]: { '.sv': 'timestamp' } }) });
+        const r = await fetch(`${FIREBASE.databaseURL}/.json?auth=${token}`, { method: 'PATCH', body: JSON.stringify({ [`feedback/${id}`]: { ...body, u: uid }, [`fbts/${uid}`]: { '.sv': 'timestamp' } }) });
         ok = r.ok;
-      } catch { /* 改用舊做法 */ }
-      // 資料庫規則還沒更新時的舊做法
-      if (!ok) { const r = await fetch(`${FIREBASE.databaseURL}/${ROOT}/feedback.json`, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); }
+      } catch { /* 下面一起處理 */ }
+      if (!ok) throw new Error('fail');
     }
     try { localStorage.setItem(LAST, String(Date.now())); } catch { /* 無痕模式 */ }
     done = true; draw();
@@ -62,11 +65,11 @@ async function send(btn) {
 document.addEventListener('click', ev => {
   if (ev.target.classList.contains('fbbg')) return close();
   const b = ev.target.closest('button'); if (!b) return;
-  if ('fb' in b.dataset) draw();
+  if ('fb' in b.dataset) { draw(); loadPub(); }
   else if ('fbx' in b.dataset) close();
   else if ('fbsend' in b.dataset) send(b);
 });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#fbm').hidden) close(); });
+document.addEventListener('keydown', ev => { const h = $('#fbm'); if (ev.key === 'Escape' && h && !h.hidden) close(); });
 // 超過字數才出現提醒，並暫停送出
 document.addEventListener('input', ev => {
   if (ev.target.id !== 'fbt') return;

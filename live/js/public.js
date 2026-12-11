@@ -13,6 +13,8 @@ const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - 
 import { mergeHistory } from './history.js';
 import { BOOK, bookHtml } from './book.js';
 import { fbButton } from './feedback.js';
+import { mountContact } from './contact.js';
+mountContact();
 // 失物招領：今年先不公開，明年啟用時把下方 header 的 extra 改回 lostButton() + fbButton()
 import { lostButton, openLost } from './lost.js'; // eslint-disable-line no-unused-vars
 import { sideTargets, followBtn, toggleFollow, followList, labelOf, pendingNotes, markSeen, noteHtml } from './follow.js';

@@ -591,6 +591,110 @@
           }
         }
       }
+    },
+    "feedback": {
+      ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".indexOn": [
+        "ts"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['t', 'ts', 'u']) && newData.child('t').isString() && newData.child('t').val().length > 0 && newData.child('t').val().length <= 100 && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('u').val() == auth.uid && newData.parent().parent().child('fbts').child(auth.uid).val() == now",
+        "t": {
+          ".validate": true
+        },
+        "ts": {
+          ".validate": true
+        },
+        "u": {
+          ".validate": true
+        },
+        "p": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "fbts": {
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid",
+        ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
+      }
+    },
+    "fbmeta": {
+      ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      "$id": {
+        "r": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "pub": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "fbpub": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      "$id": {
+        ".validate": "newData.hasChildren(['t', 'ts'])",
+        "t": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "r": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "contact": {
+      ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".indexOn": [
+        "ts"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['n', 'm', 'd', 'ts', 'u']) && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('u').val() == auth.uid && newData.parent().parent().child('cts').child(auth.uid).val() == now",
+        "n": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 100 && newData.val().matches(/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/)"
+        },
+        "d": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+        },
+        "p": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "ts": {
+          ".validate": true
+        },
+        "u": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "cts": {
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid",
+        ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
+      }
     }
   }
 }

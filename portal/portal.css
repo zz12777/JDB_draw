@@ -52,3 +52,8 @@
 .vis-prev canvas#p2 { width: 44px; height: 44px; }
 .vis-prev canvas#p3 { width: 16px; height: 16px; }
 .sys .links .lgrp { font-size: 12px; font-weight: 700; color: var(--muted, #64748b); margin-top: 4px; }
+/* 問題與建議回報 */
+.fbi { border-top: 1px solid var(--line); padding: 10px 0; }
+.fbi .fbt { white-space: pre-wrap; margin: 4px 0 6px; }
+.fbi textarea { width: 100%; }
+.fbi label { display: inline-flex; align-items: center; gap: 4px; }

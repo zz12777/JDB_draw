@@ -827,3 +827,13 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 
 .docs.dlist { max-width: 560px; }
 .docs.dlist .docrow { padding: 7px 0; }
+/* 問題與建議回報：公開問答 */
+.fbq { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; }
+.fbq .q { white-space: pre-wrap; }
+.fbq .a { white-space: pre-wrap; margin-top: 4px; padding: 6px 10px; background: var(--blue-soft, #eef3fb); border-radius: 6px; }
+.fbq .a b { color: var(--blue); margin-right: 6px; }
+/* 聯繫我們 */
+.ctfoot { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; padding: 18px 16px 28px; color: var(--muted, #667); font-size: 14px; }
+.ctf { display: grid; gap: 4px; }
+.ctf label { font-size: 14px; font-weight: 500; margin-top: 6px; }
+.ctf input, .ctf textarea { width: 100%; }
