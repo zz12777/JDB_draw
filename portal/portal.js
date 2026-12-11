@@ -117,6 +117,19 @@ function render() {
 }
 
 // ---------------- 問題與建議回報、聯繫我們 ----------------
+/** 刪除前跳出確認視窗，顯示要刪的內容 */
+function askDel(title, text) {
+  return new Promise(res => {
+    const h = document.createElement('div');
+    h.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(440px,100%)"><h2>${esc(title)}</h2>
+      <p style="white-space:pre-wrap;background:#f4f6fa;border-radius:6px;padding:8px 10px;margin:8px 0">${esc(text)}</p>
+      <p class="small" style="color:var(--red);margin:0 0 12px">刪除後無法復原。</p>
+      <div class="row"><span class="spacer"></span><button class="btn ghost" data-dno>取消</button><button class="btn danger-solid" data-dyes>${icon('trash')}刪除</button></div></div></div>`;
+    document.body.appendChild(h);
+    const done = v => { h.remove(); res(v); };
+    h.addEventListener('click', ev => { if (ev.target.closest('[data-dyes]')) done(true); else if (ev.target.closest('[data-dno]') || ev.target.classList.contains('modal-bg')) done(false); });
+  });
+}
 // 即時賽程、線上點單送來的回饋（feedback；第十三屆以前的在 t13/feedback）與聯繫我們（contact）。
 // 回覆與勾選公開存在 fbmeta，公開的另存一份到 fbpub，給即時賽程的「問題與建議回報」視窗顯示。
 const msg = { fb: null, meta: {}, ct: null, ctOpen: false, fbOpen: false, admOpen: false };
@@ -142,7 +155,7 @@ function msgPanel() {
     ${msg.fb.length ? msg.fb.map(x => { const m = msg.meta[x.id] || {};
       return `<div class="fbi"><div class="row"><span class="small muted">${fmtDT(x.ts)}</span><span class="spacer"></span>
         <label class="small"><input type="checkbox" data-fbpub="${esc(x.id)}" ${m.pub ? 'checked' : ''}>公開</label>
-        <button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></div>
+        <button class="btn ghost sm" data-fbdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('trash')}</button></div>
         <div class="fbt">${esc(x.t)}</div>
         <textarea rows="2" maxlength="500" data-fbr="${esc(x.id)}" placeholder="回覆">${esc(m.r || '')}</textarea></div>`; }).join('') : '<p class="small muted">還沒有回饋。</p>'}</div>`;
 }
@@ -150,7 +163,7 @@ function contactPanel() {
   if (!msg.ct) return '';
   const head = phead('ctOpen', `聯繫我們（${msg.ct.length}）`, msg.ctOpen);
   if (!msg.ctOpen) return `<div class="panel">${head}</div>`;
-  return `<div class="panel">${head}${msg.ct.length ? `<table class="list" style="margin-top:10px"><tbody>${msg.ct.map(x => `<tr><td class="small nowrap">${fmtDT(x.ts)}</td><td class="nowrap">${x.n ? `${esc(x.n)}<br>` : ''}<a class="small" href="mailto:${esc(x.m)}">${esc(x.m)}</a></td><td style="white-space:pre-wrap">${esc(x.d)}</td><td><button class="btn ghost sm" data-ctdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('close')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">還沒有人留言。</p>'}</div>`;
+  return `<div class="panel">${head}${msg.ct.length ? `<table class="list" style="margin-top:10px"><tbody>${msg.ct.map(x => `<tr><td class="small nowrap">${fmtDT(x.ts)}</td><td class="nowrap">${x.n ? `${esc(x.n)}<br>` : ''}<a class="small" href="mailto:${esc(x.m)}">${esc(x.m)}</a></td><td style="white-space:pre-wrap">${esc(x.d)}</td><td><button class="btn ghost sm" data-ctdel="${esc(x.id)}" title="刪除" aria-label="刪除">${icon('trash')}</button></td></tr>`).join('')}</tbody></table>` : '<p class="small muted">還沒有人留言。</p>'}</div>`;
 }
 /** 存回覆與公開：fbmeta 給管理員，fbpub 給大家看 */
 async function saveFb(id) {
@@ -289,13 +302,13 @@ document.addEventListener('click', async ev => {
   const d = t.dataset;
   if (d.qr) { showQr(d.qr); return; }
   if (d.fbdel) {
-    const x = msg.fb.find(f => f.id === d.fbdel); if (!x || !confirm('刪除這則回饋？')) return;
+    const x = msg.fb.find(f => f.id === d.fbdel); if (!x || !(await askDel('刪除這則回報？', x.t))) return;
     try { await once(() => db.update(db.ref(database), { [`${x.old ? `${ROOT}/` : ''}feedback/${x.id}`]: null, [`fbmeta/${x.id}`]: null, [`fbpub/${x.id}`]: null })); msg.fb = msg.fb.filter(f => f !== x); render(); toast('已刪除'); }
     catch (err) { toast(x.old ? '刪除失敗：第十三屆成績鎖定中' : `刪除失敗：${err.message}`); }
     return;
   }
   if (d.ctdel) {
-    if (!confirm('刪除這則留言？')) return;
+    const c = msg.ct.find(v => v.id === d.ctdel); if (!c || !(await askDel('刪除這則聯繫？', [c.n, c.m, c.d].filter(Boolean).join('\n')))) return;
     try { await once(() => db.remove(db.ref(database, `contact/${d.ctdel}`))); msg.ct = msg.ct.filter(c => c.id !== d.ctdel); render(); toast('已刪除'); } catch (err) { toast(`刪除失敗：${err.message}`); }
     return;
   }

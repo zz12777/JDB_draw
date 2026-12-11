@@ -1344,7 +1344,7 @@ function podiumText(e) {
  */
 function strongRows(s) {
   const year = (() => { const d = new Date(`${(s.dates || [])[0] || ''}T00:00:00`); return Number.isNaN(d.getTime()) ? new Date().getFullYear() - 1911 : d.getFullYear() - 1911 - (d.getMonth() < 6 ? 1 : 0); })();
-  const name = `交大盃${s.edition || ''}`;
+  const name = `${s.edition || ''}交大盃`; // 試算表寫法：第九屆交大盃
   const rows = [];
   ANN_ORDER.forEach(ev => {
     if (!(s.podium || {})[ev]) return;
@@ -1353,8 +1353,8 @@ function strongRows(s) {
     const se = s.events.find(x => x.name === ev) || {};
     [[1, p.c], [2, p.r], [3, p.s[0]], [3, p.s[1]]].forEach(([r, x]) => {
       if (!x || !x.name) return;
-      if (e.team) rows.push([name, year, ev === '社團' ? '社會' : '大專', ev, r, ev === '社團' ? '' : unitFromTeam(x.name), x.name, ((se.rosters || {})[x.name] || []).join('、')]);
-      else rows.push([name, year, '大專', ev, r, x.school || '', '', String(x.name).split(/[\/／]/).join('、')]);
+      if (e.team) rows.push([name, year, ev === '社團' ? '社會組' : '大專組', ev, r, unitFromTeam(x.name), x.name, ((se.rosters || {})[x.name] || []).join('、')]);
+      else rows.push([name, year, '大專組', ev, r, x.school || '', '', String(x.name).split(/[\/／]/).join('、')]);
     });
   });
   return rows;
