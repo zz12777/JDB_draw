@@ -241,7 +241,7 @@ function build() {
   // 大會台：桌子併成一長排；後面裁判休息區、音響
   const zd = zB + 1.6; H.zDesk = zd + 0.6;
   const segs = ['醫護', '紀錄組', '大會', '報到'], sw = 2.2;
-  box(hallW - 7, 0.01, deskZone - 2.2, M('#cfe3c4'), 0, 0, zd + (deskZone - 2.2) / 2 - 0.3);
+  [zd + 1.1, zd + 3.75].forEach(z => box(hallW - 7, 0.01, 2.3, MAT.mat, 0, 0, z)); // 兩條藍色地墊：大會台一條、裁判休息區一條
   box(sw * segs.length, 0.74, 0.8, MAT.desk, 0, 0, zd + 1.2);
   segs.forEach((t, i) => label(t, (i - 1.5) * sw, 1.35, zd + 1.2, { size: 0.45 }));
   label('G 大會台', 0, 3.0, zd + 1.2, { color: '#1e4b8f' });
@@ -258,7 +258,7 @@ function build() {
   legend();
 }
 function legend() {
-  const it = [['#1f4fa8', '球桌'], ['#1c3f99', '圍布'], ['#c9ced6', '裁判椅與記分板'], ['#d23b2f', '踩水盤、紅布條'], ['#3f6fc9', '地墊'], ['#cfe3c4', '大會台區'], ['#4f8a5b', '長板凳']];
+  const it = [['#1f4fa8', '球桌'], ['#1c3f99', '圍布'], ['#c9ced6', '裁判椅與記分板'], ['#d23b2f', '踩水盤、紅布條'], ['#3f6fc9', '地墊'], ['#4f8a5b', '長板凳']];
   $('#legend').innerHTML = it.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
 }
 
