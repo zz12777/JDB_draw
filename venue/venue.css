@@ -23,3 +23,16 @@
 .vcell { width: 100%; max-width: 320px; display: block; margin: 12px auto 4px; font-size: 12px; fill: #1e4b8f; }
 .vcell .m { fill: #667; }
 .vcalc label { white-space: nowrap; }
+/* 實拍照片 */
+#photos { margin-top: 16px; }
+#photos h2 .icon { margin-right: 6px; vertical-align: -2px; }
+.vphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.vphotos button { padding: 0; border: 0; background: #e9eef6; border-radius: 6px; overflow: hidden; aspect-ratio: 4 / 3; cursor: zoom-in; }
+.vphotos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vlb { position: fixed; inset: 0; z-index: 100; background: rgba(10, 20, 40, .92); display: flex; align-items: center; justify-content: center; }
+.vlb img { max-width: 94vw; max-height: 88vh; object-fit: contain; }
+.vlb button { position: absolute; background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.vlb .vlbx { top: 12px; right: 12px; }
+.vlb .vlbp { left: 12px; top: 50%; transform: translateY(-50%); }
+.vlb .vlbn { right: 12px; top: 50%; transform: translateY(-50%); }
+.vlb .vlbc { position: absolute; bottom: 14px; color: #fff; font-size: 14px; }

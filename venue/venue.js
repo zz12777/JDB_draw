@@ -85,6 +85,34 @@ $('#notes').innerHTML = `<h2>場佈流程</h2><div class="vnote">
     <li><span class="k">F</span>即時賽程 QR code：二樓看台、廁所門口、樓梯，離賽程圖遠一點</li>
     <li><span class="k">G</span>大會台、報到處、紀錄組、失物招領、醫藥站：大會台前</li></ul></div>`;
 
+// ---------------- 實拍照片（第十三屆場佈完成與比賽中） ----------------
+const PHOTOS = 16;
+let photoOpen = false, lb = -1;
+const pn = i => String(i).padStart(2, '0');
+function photosView() {
+  $('#photos').innerHTML = `<div class="row phead" data-photos role="button" tabindex="0" aria-expanded="${photoOpen}"><h2 style="margin:0">${icon('camera')}實拍照片</h2><span class="spacer"></span>${icon(photoOpen ? 'chevup' : 'chevdown')}</div>
+    ${photoOpen ? `<div class="vphotos">${Array.from({ length: PHOTOS }, (_, i) => `<button data-ph="${i + 1}" aria-label="照片 ${i + 1}"><img src="img/t${pn(i + 1)}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
+}
+function lightbox() {
+  let h = $('#vlb');
+  if (lb < 0) { if (h) h.remove(); return; }
+  if (!h) { h = document.createElement('div'); h.id = 'vlb'; h.className = 'vlb'; document.body.appendChild(h); }
+  h.innerHTML = `<img src="img/p${pn(lb)}.jpg" alt="實拍照片 ${lb}"><button class="vlbx" data-lbx aria-label="關閉">${icon('close')}</button>
+    <button class="vlbp" data-lbm="-1" aria-label="上一張">${icon('chevleft')}</button><button class="vlbn" data-lbm="1" aria-label="下一張">${icon('chevright')}</button><span class="vlbc">${lb} / ${PHOTOS}</span>`;
+}
+photosView();
+document.addEventListener('click', ev => {
+  if (ev.target.closest('[data-photos]')) { photoOpen = !photoOpen; photosView(); return; }
+  const ph = ev.target.closest('[data-ph]'); if (ph) { lb = Number(ph.dataset.ph); lightbox(); return; }
+  const mv = ev.target.closest('[data-lbm]'); if (mv) { lb = (lb - 1 + Number(mv.dataset.lbm) + PHOTOS) % PHOTOS + 1; lightbox(); return; }
+  if (ev.target.closest('[data-lbx]') || ev.target.id === 'vlb') { lb = -1; lightbox(); }
+});
+document.addEventListener('keydown', ev => {
+  if (lb < 0) return;
+  if (ev.key === 'Escape') lb = -1; else if (ev.key === 'ArrowLeft') lb = (lb + PHOTOS - 2) % PHOTOS + 1; else if (ev.key === 'ArrowRight') lb = lb % PHOTOS + 1; else return;
+  lightbox();
+});
+
 // ---------------- 立體場地 ----------------
 const stage = $('#stage'), canvas = $('#cv');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -215,8 +243,8 @@ function build() {
   box(sw * segs.length, 0.74, 0.8, MAT.desk, 0, 0, zd + 1.2);
   segs.forEach((t, i) => label(t, (i - 1.5) * sw, 1.35, zd + 1.2, { size: 0.45 }));
   label('G 大會台', 0, 3.0, zd + 1.2, { color: '#1e4b8f' });
-  for (let i = 0; i < 8; i++) box(2.4, 0.42, 0.3, MAT.green, (i % 2 ? 1.6 : -1.6), 0, zd + 3.0 + Math.floor(i / 2) * 0.8);
-  label('裁判休息區', 0, 1.4, zd + 4.2, { size: 0.55 });
+  for (let i = 0; i < 8; i++) box(2.4, 0.42, 0.3, MAT.green, ((i % 4) - 1.5) * 2.9, 0, zd + 3.2 + Math.floor(i / 4) * 0.9); // 一排 4 條、共 2 排
+  label('裁判休息區', 0, 1.6, zd + 3.65, { size: 0.55 });
   box(0.6, 1.0, 0.5, MAT.dark, X(hallW - 4.5), 0, zd + 4.5); label('音響', X(hallW - 4.5), 1.6, zd + 4.5, { size: 0.5 });
   // 牆上張貼：賽程圖在東牆靠大會台那端
   const zD = zB - 4;
