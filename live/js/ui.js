@@ -43,6 +43,7 @@ const ICONS = {
   copy: '<rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1" fill="none"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5" fill="none"/>',
   chevdown: '<path d="M4 6l4 4 4-4" fill="none"/>',
   chevup: '<path d="M4 10l4-4 4 4" fill="none"/>',
+  home: '<path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5" fill="none"/>',
   chevleft: '<path d="M10 4L6 8l4 4" fill="none"/>',
   chevright: '<path d="M6 4l4 4-4 4" fill="none"/>',
   close: '<path d="M4 4l8 8M12 4l-8 8" fill="none"/>',

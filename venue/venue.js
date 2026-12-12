@@ -2,11 +2,11 @@
 // 方位：北邊是電子看板時鐘，南邊是大會台；面對大會台時，左手邊（東）貼賽程圖，右手邊（西）二樓看台中央掛紅布條。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { sysNav, icon } from '../live/js/ui.js';
+import { icon } from '../live/js/ui.js';
 
 const base = new URL('../', import.meta.url).href;
 const $ = s => document.querySelector(s);
-$('#top').innerHTML = `<img src="${base}live/img/logo.png" alt="" data-brand><div><h1>交大盃</h1><div class="sub">場佈地圖</div></div><span class="spacer"></span><div class="top-actions">${sysNav('venue', base)}</div>`;
+$('#top').innerHTML = `<img src="${base}live/img/logo.png" alt="" data-brand><div><h1>交大盃</h1><div class="sub">場佈地圖</div></div><span class="spacer"></span><div class="top-actions"><div class="top-group"><a href="${base}">${icon('home')}首頁</a></div></div>`; // 首頁要管理員登入，場佈地圖本身公開
 $('#cams').insertAdjacentHTML('afterend', `<div class="pills"><button data-move="1" title="往北" aria-label="往北">${icon('chevup')}</button><button data-move="-1" title="往南" aria-label="往南">${icon('chevdown')}</button></div>`);
 
 // ---------------- 參數：圍布片數 → 每桌範圍 ----------------
