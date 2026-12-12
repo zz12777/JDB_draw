@@ -1,6 +1,7 @@
 // 比賽當日系統：資料結構與規則（不碰畫面，可單獨測試）
 import { buildKO, buildRR, championSlots } from '../../js/bracket.js';
 import { toCn } from '../../js/util.js';
+import { ROOT } from './config.js';
 
 export const EVENT_ORDER = ['男團', '女團', '社團', '男單', '女單', '男雙', '女雙'];
 export const EVENT_FULL = {
@@ -11,9 +12,11 @@ export const isTeam = ev => /團$/.test(ev);
 /** 團體賽五點：單、單、雙、單、單 */
 export const POINTS = [{ dbl: false }, { dbl: false }, { dbl: true }, { dbl: false }, { dbl: false }];
 
+/** 新的一屆還沒匯入籤表前的預設值；屆數跟著資料庫位置（t14 就是第十四屆），比賽日期到大會台設定 */
 export function emptyState() {
-  return { v: 1, title: '交大盃', edition: '第十三屆', tables: 24, events: [], m: {}, notice: '',
-    annTitle: '第十三屆TIBHAR交大盃成績公告', dates: ['2026-12-05', '2026-12-06'], podium: {} };
+  const n = Number(ROOT.slice(1)) || 13, ed = `第${toCn(n)}屆`;
+  return { v: 1, title: '交大盃', edition: ed, tables: 24, events: [], m: {}, notice: '',
+    annTitle: `${ed}TIBHAR交大盃成績公告`, dates: n === 13 ? ['2026-12-05', '2026-12-06'] : [], podium: {} };
 }
 
 /** 成績公告的項目順序與名稱 */

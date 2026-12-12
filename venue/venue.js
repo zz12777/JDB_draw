@@ -66,16 +66,16 @@ function cellSvg(d) {
 
 // ---------------- 場佈流程與張貼清單 ----------------
 $('#notes').innerHTML = `<h2>場佈流程</h2><div class="vnote">
-  <ol><li>先組圍布</li><li>桌子跟裁判椅進球場抓距離，桌子先不放下來</li><li>排圍布，不要交叉</li><li>裝網子、放並檢查計分板</li><li>調整桌腳、檢查網高、貼桌號、放踩水盤、貼賽程跟 QR code</li></ol>
-  <h3>擺放</h3><ul>
+  <div><h3>順序</h3><ol><li>先組圍布</li><li>桌子跟裁判椅進球場抓距離，桌子先不放下來</li><li>排圍布，不要交叉</li><li>裝網子、放並檢查計分板</li><li>調整桌腳、檢查網高、貼桌號、放踩水盤、貼賽程跟 QR code</li></ol></div>
+  <div><h3>擺放</h3><ul>
     <li>裁判椅面向大會台，放在球桌北側</li>
     <li>踩水盤放在裁判椅後方，擦桌子抹布每桌一條</li>
     <li>桌次紙貼在球桌側邊，沿桌面往下直貼，在網子右邊，球桌兩側都要</li>
     <li>大會台桌子併成一長排：醫護、紀錄組、大會、報到</li>
     <li>裁判休息區：體育館綠色長板凳全部搬過來</li>
     <li>紅布條：二樓看台中央欄杆，面對大會台右邊</li>
-    <li>中間走道約一片圍布寬</li></ul>
-  <h3>要貼的文件</h3><ul>
+    <li>中間走道約一片圍布寬</li></ul></div>
+  <div><h3>要貼的文件</h3><ul>
     <li>全部用無痕膠帶</li>
     <li><span class="k">A</span>陽明交大休息區：二樓看台，用四片圍布隔出來</li>
     <li><span class="k">B</span>男廁、女廁、飲水機、製冰機：一樓牆上看得到的地方</li>
@@ -83,21 +83,23 @@ $('#notes').innerHTML = `<h2>場佈流程</h2><div class="vnote">
     <li><span class="k">D</span>賽程圖：面對大會台左邊、靠近大會台的一樓牆，容易閱讀的高度</li>
     <li><span class="k">E</span>一樓請勿飲食，用餐請至二樓看台區</li>
     <li><span class="k">F</span>即時賽程 QR code：二樓看台、廁所門口、樓梯，離賽程圖遠一點</li>
-    <li><span class="k">G</span>大會台、報到處、紀錄組、失物招領、醫藥站：大會台前</li></ul></div>`;
+    <li><span class="k">G</span>大會台、報到處、紀錄組、失物招領、醫藥站：大會台前</li></ul></div></div>`;
 
 // ---------------- 實拍照片（第十三屆場佈完成與比賽中） ----------------
 const PHOTOS = 16;
+/** 顯示順序：場佈完成的照片在前，比賽中的照片在後 */
+const ORDER = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 2, 3, 4, 5, 6];
 let photoOpen = false, lb = -1;
 const pn = i => String(i).padStart(2, '0');
 function photosView() {
   $('#photos').innerHTML = `<div class="row phead" data-photos role="button" tabindex="0" aria-expanded="${photoOpen}"><h2 style="margin:0">${icon('camera')}實拍照片</h2><span class="spacer"></span>${icon(photoOpen ? 'chevup' : 'chevdown')}</div>
-    ${photoOpen ? `<div class="vphotos">${Array.from({ length: PHOTOS }, (_, i) => `<button data-ph="${i + 1}" aria-label="照片 ${i + 1}"><img src="img/t${pn(i + 1)}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
+    ${photoOpen ? `<div class="vphotos">${Array.from({ length: PHOTOS }, (_, i) => `<button data-ph="${i + 1}" aria-label="照片 ${i + 1}"><img src="img/t${pn(ORDER[i])}.jpg" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
 }
 function lightbox() {
   let h = $('#vlb');
   if (lb < 0) { if (h) h.remove(); return; }
   if (!h) { h = document.createElement('div'); h.id = 'vlb'; h.className = 'vlb'; document.body.appendChild(h); }
-  h.innerHTML = `<img src="img/p${pn(lb)}.jpg" alt="實拍照片 ${lb}"><button class="vlbx" data-lbx aria-label="關閉">${icon('close')}</button>
+  h.innerHTML = `<img src="img/p${pn(ORDER[lb - 1])}.jpg" alt="實拍照片 ${lb}"><button class="vlbx" data-lbx aria-label="關閉">${icon('close')}</button>
     <button class="vlbp" data-lbm="-1" aria-label="上一張">${icon('chevleft')}</button><button class="vlbn" data-lbm="1" aria-label="下一張">${icon('chevright')}</button><span class="vlbc">${lb} / ${PHOTOS}</span>`;
 }
 photosView();

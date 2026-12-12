@@ -13,6 +13,7 @@ const byPill = list => list.slice().sort((a, b) => PILL_ORDER.indexOf(a.name) - 
 import { mergeHistory } from './history.js';
 import { BOOK, bookHtml } from './book.js';
 import { fbButton } from './feedback.js';
+import { VIEW_ED, ARCHIVED } from './config.js';
 import { mountContact, contactButton } from './contact.js';
 mountContact();
 // 失物招領：今年先不公開，明年啟用時把下方 header 的 extra 改回 lostButton() + fbButton()
@@ -35,7 +36,7 @@ function render() {
   // 還沒自己選項目時跟著預設走（第二天男團打完自動換社團）
   if (!evPicked || !curEv || !D.events.some(e => e.name === curEv)) curEv = D.events[0] ? defaultEv(s, D, byPill(D.events)) : null;
   // 搜尋框只建立一次，之後只更新下方內容（重畫輸入框會打斷注音等輸入法）
-  if (!$('#q')) $('#main').innerHTML = `<label class="sbox">${icon('search')}<input id="q" class="search" type="search" placeholder="學校、隊名或姓名"></label><div style="height:12px"></div><div id="content"></div>`;
+  if (!$('#q')) $('#main').innerHTML = `${VIEW_ED ? `<div class="edbar">${icon('book')}<span>第${toCn(VIEW_ED)}屆紀錄</span><span class="spacer"></span><a href="./">回到本屆</a></div>` : ''}<label class="sbox">${icon('search')}<input id="q" class="search" type="search" placeholder="學校、隊名或姓名"></label><div style="height:12px"></div><div id="content"></div>`;
   if ($('#q').value !== q && !composing) $('#q').value = q;
   // 搜尋只在賽程、成績公告、桌況出現，各自只找當頁的內容
   $('.sbox').style.display = tab === 'time' || tab === 'book' ? 'none' : '';
@@ -148,7 +149,8 @@ function viewAnn(s, key) {
   const past = pastYears(s);
   const pastPanel = y => {
     const evs = ANN_ORDER.map(ev => [ev, (y.p[ev] || []).filter(([, v]) => !key || v.includes(key))]).filter(([, r]) => r.length);
-    return evs.length ? `<div class="panel ann"><h2>${y.year} ${esc(y.edition)}</h2>${grid(evs)}</div>` : '';
+    const ed = ARCHIVED.find(n => `第${toCn(n)}屆` === y.edition);
+    return evs.length ? `<div class="panel ann"><div class="row"><h2 style="margin:0">${y.year} ${esc(y.edition)}</h2><span class="spacer"></span>${ed ? `<a class="btn ghost sm" href="./?ed=${ed}">${icon('bracket')}當年賽程</a>` : ''}</div><div style="height:10px"></div>${grid(evs)}</div>` : '';
   };
   if (key) {
     const out = (curList.length ? current() : '') + past.map(pastPanel).join('');

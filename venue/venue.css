@@ -36,3 +36,8 @@
 .vlb .vlbp { left: 12px; top: 50%; transform: translateY(-50%); }
 .vlb .vlbn { right: 12px; top: 50%; transform: translateY(-50%); }
 .vlb .vlbc { position: absolute; bottom: 14px; color: #fff; font-size: 14px; }
+/* 場佈流程：三欄橫放 */
+#notes { margin-top: 16px; }
+#notes .vnote { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 28px; }
+#notes .vnote h3 { margin-top: 4px; }
+@media (max-width: 900px) { #notes .vnote { grid-template-columns: minmax(0, 1fr); } }

@@ -8,7 +8,7 @@
         ".validate": "newData.hasChildren(['email', 'until']) && newData.child('until').isNumber() && newData.child('email').isString() && newData.child('email').val().length < 120"
       }
     },
-    "t13": {
+    "$ed": {
       "pub": {
         ".read": true,
         "meta": {
@@ -28,85 +28,85 @@
           ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
           "$mid": {
             "u": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isNumber()"
             },
             "g": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 400 && newData.val().matches(/^\\[(\\[([0-9][0-9]?|\"\"|null),([0-9][0-9]?|\"\"|null)\\],?)*\\]$/)"
             },
             "ref": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 60"
             },
             "refs": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 400"
             },
             "absent": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 200"
             },
             "swap": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 1000"
             },
             "tkreq": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 1000"
             },
             "reflog": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 4000"
             },
             "glog": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 4000"
             },
             "pts": {
               "$i": {
                 "g": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 400 && newData.val().matches(/^\\[(\\[([0-9][0-9]?|\"\"|null),([0-9][0-9]?|\"\"|null)\\],?)*\\]$/)"
                 },
                 "ref": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 60"
                 },
                 "table": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 10"
                 },
                 "absent": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 200"
                 },
                 "gb": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 400"
                 },
                 "sv": {
-                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+                  ".write": "!data.parent().parent().parent().child('fin').exists() && data.parent().parent().parent().child('tables').exists() && data.parent().parent().parent().child('tables').val() != '[]' && data.parent().parent().parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
                   ".validate": "newData.isString() && newData.val().length < 100"
                 }
               }
             },
             "fin": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 20"
             },
             "gb": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 400"
             },
             "sv": {
-              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+              ".write": "!data.parent().child('fin').exists() && data.parent().child('tables').exists() && data.parent().child('tables').val() != '[]' && data.parent().child('confirmed').val() != 'true' && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
               ".validate": "newData.isString() && newData.val().length < 100"
             }
           }
         },
         "v": {
-          ".write": "(auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)) || !root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val())",
+          ".write": "(auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)) || !root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val())",
           ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         },
         "refgen": {
@@ -119,12 +119,12 @@
             ".validate": "newData.isNumber() && newData.val() <= now + 60000"
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "parking": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
-        ".validate": "root.child('t13').child('lock').val() != true && (!newData.exists() || (newData.isString() && newData.val().length < 20000))"
+        ".validate": "root.child($ed).child('lock').val() != true && (!newData.exists() || (newData.isString() && newData.val().length < 20000))"
       },
       "checkin": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -132,12 +132,12 @@
         "$key": {
           ".validate": "newData.isString() && newData.val().length < 600"
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "desk": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "teamacl": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -148,41 +148,41 @@
             ".write": "auth != null && auth.token.email_verified == true && data.parent().child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'owner' && $em != auth.token.email.toLowerCase().replace('.', ',') && ((newData.exists() && newData.val() == 'editor') || (!newData.exists() && data.val() == 'editor'))"
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "myteams": {
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         "$em": {
           ".read": "auth != null && auth.token.email_verified == true && auth.token.email.toLowerCase().replace('.', ',') == $em",
           "$team": {
-            ".write": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'owner' && $em != auth.token.email.toLowerCase().replace('.', ',')",
+            ".write": "auth != null && auth.token.email_verified == true && root.child($ed).child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).val() == 'owner' && $em != auth.token.email.toLowerCase().replace('.', ',')",
             ".validate": "newData.val() == true"
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "olu": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         "$mid": {
           "$team": {
-            ".read": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
-            ".write": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists() && !(root.child('t13').child('pub').child('m').child($mid).child('start').exists()) && !(data.exists() && data.val().contains('\"final\":true'))",
+            ".read": "auth != null && auth.token.email_verified == true && root.child($ed).child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+            ".write": "auth != null && auth.token.email_verified == true && root.child($ed).child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists() && !(root.child($ed).child('pub').child('m').child($mid).child('start').exists()) && !(data.exists() && data.val().contains('\"final\":true'))",
             ".validate": "newData.isString() && newData.val().length < 3000"
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "nudge": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         "$team": {
-          ".read": "auth != null && auth.token.email_verified == true && root.child('t13').child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+          ".read": "auth != null && auth.token.email_verified == true && root.child($ed).child('teamacl').child($team).child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
           "$mid": {
             ".validate": "newData.isString() && newData.val().length < 1000"
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "refauth": {
         "$uid": {
@@ -190,14 +190,16 @@
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().parent().child('reftry').child($uid).val() == now"
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true",
+        ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)"
       },
       "reftry": {
         "$uid": {
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 3000)"
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true",
+        ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)"
       },
       "feedback": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -224,20 +226,20 @@
             ".validate": false
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "fbts": {
         "$uid": {
           ".write": "auth != null && auth.uid == $uid",
           ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "sign": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
         "$mid": {
-          ".write": "!root.child('t13').child('pub').child('m').child($mid).child('fin').exists() && (!root.child('t13').child('desk').child('refcode').exists() || (auth != null && root.child('t13').child('refauth').child(auth.uid).val() == root.child('t13').child('desk').child('refcode').val()))",
+          ".write": "!root.child($ed).child('pub').child('m').child($mid).child('fin').exists() && (!root.child($ed).child('desk').child('refcode').exists() || (auth != null && root.child($ed).child('refauth').child(auth.uid).val() == root.child($ed).child('desk').child('refcode').val()))",
           ".validate": "newData.hasChildren(['sc', 'ts']) && newData.child('sc').isString() && newData.child('sc').val().length <= 20 && newData.child('ts').isNumber() && newData.child('ts').val() <= now + 60000",
           "img": {
             ".validate": "newData.isString() && newData.val().beginsWith('data:image/png;base64,') && newData.val().length < 80000"
@@ -261,7 +263,7 @@
             ".validate": false
           }
         },
-        ".validate": "root.child('t13').child('lock').val() != true"
+        ".validate": "root.child($ed).child('lock').val() != true"
       },
       "online": {
         ".read": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
@@ -283,13 +285,15 @@
           "$other": {
             ".validate": "false"
           }
-        }
+        },
+        ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)"
       },
       "lock": {
         ".read": true,
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com')",
         ".validate": "newData.isBoolean()"
-      }
+      },
+      ".validate": "$ed.matches(/^t[0-9]+$/)"
     },
     "history": {
       ".read": true,
@@ -694,6 +698,25 @@
       "$uid": {
         ".write": "auth != null && auth.uid == $uid",
         ".validate": "newData.isNumber() && newData.val() == now && (!data.exists() || now - data.val() >= 60000)"
+      }
+    },
+    "cur": {
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified == true && ((auth.token.email == 'nctugtt@gmail.com' || auth.token.email == 'nctuttc@gmail.com') || root.child('admins').child(auth.token.email.replace('.', ',')).child('until').val() > now)",
+      ".validate": "newData.hasChildren(['live', 'reg']) && newData.child('live').isString() && newData.child('live').val().matches(/^t[0-9]+$/) && newData.child('reg').isString() && newData.child('reg').val().matches(/^r[0-9]+$/)",
+      "live": {
+        ".validate": true
+      },
+      "reg": {
+        ".validate": true
+      },
+      "arch": {
+        "$n": {
+          ".validate": "$n.matches(/^[0-9]+$/) && newData.isNumber()"
+        }
+      },
+      "$other": {
+        ".validate": false
       }
     }
   }

@@ -1,5 +1,6 @@
 // 交大盃籌辦首頁：只有管理員能看。管理員為兩個交大盃信箱，以及由它們加入、尚未到期的帳號。
-import { FIREBASE, ADMINS, ROOT } from '../live/js/config.js';
+import { FIREBASE, ADMINS, ROOT, CUR_ED, REG_ROOT, ARCHIVED } from '../live/js/config.js';
+import { toCn } from '../js/util.js';
 import { esc, icon, toast, sysNav } from '../live/js/ui.js';
 import { refreshBrand } from '../live/js/brand.js';
 
@@ -113,7 +114,7 @@ function render() {
     </div></div>
 
     ${msgPanel()}${contactPanel()}
-    ${st.base ? adminPanel() : ''}`;
+    ${st.base ? adminPanel() + archPanel() : ''}`;
 }
 
 // ---------------- 問題與建議回報、聯繫我們 ----------------
@@ -141,7 +142,7 @@ async function once(fn) {
 }
 const val = p => db.get(db.ref(database, p)).then(x => x.val() || {}).catch(() => ({}));
 async function loadMsgs() {
-  const [fb, old, meta, ct] = await once(() => Promise.all([val('feedback'), val(`${ROOT}/feedback`), val('fbmeta'), val('contact')]));
+  const [fb, old, meta, ct] = await once(() => Promise.all([val('feedback'), val('t13/feedback'), val('fbmeta'), val('contact')]));
   msg.fb = [...Object.entries(fb).map(([id, x]) => ({ id, ...x })), ...Object.entries(old).map(([id, x]) => ({ id, old: true, ...x }))].sort((a, b) => b.ts - a.ts);
   msg.meta = meta; msg.ct = Object.entries(ct).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.ts - a.ts);
   render();
@@ -192,6 +193,77 @@ function adminPanel() {
         return `<tr><td>${esc(v.email)}</td><td><input type="text" data-nick="${esc(k)}" value="${esc(v.name || '')}" placeholder="暱稱" style="width:110px"></td><td class="exp ${over ? 'over' : ''}">${fmtDate(v.until)}${over ? '（已到期）' : ''}</td><td class="small muted">${esc(v.by || '')}</td>
           <td class="nowrap" style="text-align:right"><button class="btn ghost sm" data-extend="${esc(k)}">延長 30 天</button> <button class="btn ghost sm danger" data-remove="${esc(k)}">移除</button></td></tr>`; }).join('')}
     </tbody></table></div>`;
+}
+
+// ---------------- 封存與換屆 ----------------
+// 成績鎖定後才能按：下載整屆備份 → 文件頁設定帶到下一屆 → 清除個資 → 資料庫 cur 換到下一屆。
+// 賽程、成績、籤表留在原位置唯讀，即時賽程網址加 ?ed=13 還看得到；失物招領、回報、歷屆名次不動。
+const CLEAR = ['sign', 'checkin', 'teamacl', 'myteams', 'refauth', 'reftry', 'online'];
+const arch = { open: false, lock: null, busy: false, step: '' };
+const edName = n => `第${toCn(n)}屆`;
+async function loadLock() {
+  const v = await once(() => db.get(db.ref(database, `${ROOT}/lock`)).then(x => x.val()).catch(() => null));
+  arch.lock = v === true; render();
+}
+function archPanel() {
+  const head = phead('archOpen', '封存與換屆', !!msg.archOpen);
+  if (!msg.archOpen) return `<div class="panel">${head}</div>`;
+  if (arch.lock === null && !arch.busy) { arch.lock = false; loadLock(); }
+  const n = CUR_ED;
+  return `<div class="panel">${head}
+    <p style="margin:8px 0 4px">目前：<b>${edName(n)}</b>　報名系統：${edName(Number(REG_ROOT.slice(1)))}${ARCHIVED.length ? `　已封存：${ARCHIVED.map(edName).join('、')}` : ''}</p>
+    <ol class="small" style="margin:6px 0 10px;padding-left:20px;line-height:1.8">
+      <li>下載${edName(n)}完整備份到電腦</li>
+      <li>文件頁的設定帶到${edName(n + 1)}</li>
+      <li>清除裁判簽名、報到紀錄、線上點單信箱、裁判登入紀錄</li>
+      <li>即時賽程、大會台、線上點單換成${edName(n + 1)}</li></ol>
+    <div class="row"><button class="btn danger-solid" data-arch ${arch.lock && !arch.busy ? '' : 'disabled'}>${icon('lock')}封存${edName(n)}</button>
+      <span class="small muted">建議賽後隔年三月進行</span></div>
+    ${arch.lock ? '' : `<p class="small" style="color:var(--red);margin:8px 0 0">大會台「成績鎖定」後才能封存。</p>`}
+    ${arch.step ? `<p class="small" style="margin:8px 0 0">${esc(arch.step)}</p>` : ''}</div>`;
+}
+/** 確認視窗：要輸入「封存」才能按 */
+function askArch(n) {
+  return new Promise(res => {
+    const h = document.createElement('div');
+    h.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(460px,100%)"><h2>封存${edName(n)}？</h2>
+      <p style="margin:8px 0">會先下載備份檔，請存到交大盃雲端硬碟。清除的個資無法從網站復原，只能從備份檔找回。</p>
+      <label class="small">輸入「封存」確認 <input id="archok" autocomplete="off" style="width:100%;margin-top:4px"></label>
+      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn ghost" data-ano>取消</button><button class="btn danger-solid" data-ayes disabled>${icon('lock')}封存</button></div></div></div>`;
+    document.body.appendChild(h);
+    const done = v => { h.remove(); res(v); };
+    h.querySelector('#archok').addEventListener('input', ev => { h.querySelector('[data-ayes]').disabled = ev.target.value.trim() !== '封存'; });
+    h.addEventListener('click', ev => { if (ev.target.closest('[data-ayes]')) done(true); else if (ev.target.closest('[data-ano]') || ev.target.classList.contains('modal-bg')) done(false); });
+    h.querySelector('#archok').focus();
+  });
+}
+async function runArch() {
+  const n = CUR_ED, from = `t${n}`, to = `t${n + 1}`;
+  if (!(await askArch(n))) return;
+  arch.busy = true;
+  const step = t => { arch.step = t; render(); };
+  try {
+    step('下載備份中');
+    const all = await once(() => db.get(db.ref(database, from)).then(x => x.val()));
+    if (!all) throw new Error('讀不到資料');
+    const d = new Date(), ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ root: from, at: d.toISOString(), data: all }, null, 1)], { type: 'application/json' }));
+    a.download = `交大盃${edName(n)}_封存_${ymd}.json`; document.body.appendChild(a); a.click(); a.remove();
+    step('清除個資與換屆中');
+    const up = {};
+    CLEAR.forEach(k => { up[`${from}/${k}`] = null; });
+    if (all.desk && all.desk.docs) up[`${to}/desk/docs`] = all.desk.docs;
+    await once(() => db.update(db.ref(database), up));
+    const curNow = await once(() => db.get(db.ref(database, 'cur')).then(x => x.val() || {}));
+    const next = { live: to, reg: `r${n + 1}`, arch: { ...(curNow.arch || {}), [n]: Date.now() } };
+    await once(() => db.set(db.ref(database, 'cur'), next));
+    try { localStorage.setItem('jdb-cur', JSON.stringify(next)); } catch (e) { /* 無法暫存 */ }
+    step(`完成，已換到${edName(n + 1)}`); toast(`已封存${edName(n)}`);
+    setTimeout(() => location.reload(), 1500);
+  } catch (err) {
+    arch.busy = false; step(`封存失敗：${/permission/i.test(err.message) ? '資料庫規則尚未更新' : err.message}`);
+  }
 }
 
 // ---------------- 視覺 ----------------
@@ -300,10 +372,11 @@ document.addEventListener('click', async ev => {
   const t = ev.target.closest('button, a[data-signout]');
   if (!t) return;
   const d = t.dataset;
+  if ('arch' in d) { runArch(); return; }
   if (d.qr) { showQr(d.qr); return; }
   if (d.fbdel) {
     const x = msg.fb.find(f => f.id === d.fbdel); if (!x || !(await askDel('刪除這則回報？', x.t))) return;
-    try { await once(() => db.update(db.ref(database), { [`${x.old ? `${ROOT}/` : ''}feedback/${x.id}`]: null, [`fbmeta/${x.id}`]: null, [`fbpub/${x.id}`]: null })); msg.fb = msg.fb.filter(f => f !== x); render(); toast('已刪除'); }
+    try { await once(() => db.update(db.ref(database), { [`${x.old ? 't13/' : ''}feedback/${x.id}`]: null, [`fbmeta/${x.id}`]: null, [`fbpub/${x.id}`]: null })); msg.fb = msg.fb.filter(f => f !== x); render(); toast('已刪除'); }
     catch (err) { toast(x.old ? '刪除失敗：第十三屆成績鎖定中' : `刪除失敗：${err.message}`); }
     return;
   }

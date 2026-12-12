@@ -844,3 +844,6 @@ mark.tbhl { background: var(--yellow); color: var(--ink); font-weight: 700; padd
 .top a > .icon { margin-right: 4px; vertical-align: -2px; }
 @media (max-width: 640px) { [data-ct] .ctl { display: none; } .ctfoot [data-ct] .ctl { display: inline; } }
 .modal textarea { resize: vertical; max-width: 100%; box-sizing: border-box; }
+/* 看已封存那一屆（?ed=13） */
+.edbar { display: flex; align-items: center; gap: 8px; background: #fff6d6; border: 1px solid #f0d27a; color: #6b5310; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-weight: 600; }
+.edbar a { color: var(--blue); font-weight: 500; }
