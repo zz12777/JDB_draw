@@ -790,7 +790,7 @@ function drawModal() {
   if (modal.kind === 'wipe') {
     host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(420px,100%)"><h2>清除全部資料</h2>
       <p>籤表、參賽名單、時間表、排點、成績、廣播、場控提醒、簽到紀錄、停車證與繳費證明、線上點單權限與線上點單都會刪除，且無法復原。建議先下載備份檔。</p>
-      <p class="small muted">歷屆名次、管理員與首頁主視覺不會刪除。</p>
+      <p class="small muted">歷屆名次與管理員不會刪除。</p>
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wipe-staff" checked>保留裁判資料設定</label>
       <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="wipe-park" checked>保留停車證與繳費證明</label>
       <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-close>取消</button><button class="btn danger-solid" data-wipe-ok>確認清除</button></div></div></div>`;
@@ -1520,7 +1520,7 @@ function viewSetup(s) {
         <li>下載備份檔：存下目前全部資料，每天賽程結束各下載一份</li>
         <li>還原備份檔：用備份檔覆蓋目前全部資料；雲端硬碟自動備份的「賽程」檔也可以用</li>
         <li>清除比賽紀錄：<b>會清除</b>桌次、比分、勝方簽名、點單、廣播、簽到、決賽抽籤與成績；<b>不會清除</b>籤表、名單、時間表、點單權限、裁判資料設定、停車證與繳費證明</li>
-        <li>清除全部資料：可勾選保留裁判資料設定、停車證與繳費證明；歷屆名次、管理員、首頁主視覺不會刪除</li></ul></div>
+        <li>清除全部資料：可勾選保留裁判資料設定、停車證與繳費證明；歷屆名次、管理員不會刪除</li></ul></div>
     <div class="panel"><div class="row"><h2 style="margin:0">成績鎖定</h2><span class="spacer"></span>${lockOn == null ? (loadLock(), '') : `<span class="chip ${lockOn ? 'reported' : ''}">${icon(lockOn ? 'lock' : 'edit')}${lockOn ? '唯讀' : '可修改'}</span><button class="btn ghost sm" data-lockset="${lockOn ? 0 : 1}">${lockOn ? '解除' : '鎖定'}</button>`}</div></div>`;
 }
 /** 裁判紀錄區的勝方簽名：完賽後讀一次，存在 sigCache，不跟著即時更新 */

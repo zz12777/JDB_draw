@@ -204,7 +204,7 @@ table.mini th, table.mini td { border: 1px solid var(--line); padding: 3px 8px; 
 #gate { position: fixed; inset: 0; z-index: 100; background: #f3f6fb; display: grid; place-items: center; padding: 20px; }
 #gate[hidden] { display: none; }
 .gate-card { background: #fff; border: 1px solid var(--line); border-top: 4px solid #f2b90c; border-radius: 10px; padding: 28px 24px; width: min(420px, 100%); text-align: center; }
-.gate-card img { width: 120px; height: 120px; border-radius: 50%; margin-bottom: 8px; }
+.gate-card img { width: 140px; height: 140px; margin-bottom: 8px; }
 .gate-card h2 { margin: 0 0 6px; color: #14407f; }
 .gate-card p { color: var(--muted); margin: 8px 0 16px; }
 .gate-card .gate-err { color: var(--bad); }

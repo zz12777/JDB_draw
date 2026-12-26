@@ -16,7 +16,7 @@ function render() {
   const s = getState();
   $('#top').innerHTML = `${staffHead('文件', esc(s.edition || ''), base)}<span class="spacer"></span><div class="top-actions">${gate.admin ? sysNav('docs', base) : ''}${gate.user ? `<div class="top-group"><a href="#" data-gsignout title="${esc(gate.user)}">登出</a></div>` : ''}</div>`;
   if (!gate.admin) {
-    $('#main').innerHTML = !gate.ready ? '<div class="panel"><p class="muted">確認登入狀態中。</p></div>' : `<div class="login"><img src="${base}live/img/logo.png" alt="" data-brand><h2>文件</h2>
+    $('#main').innerHTML = !gate.ready ? '<div class="panel"><p class="muted">確認登入狀態中。</p></div>' : `<div class="login"><img src="${base}live/img/logo.png?v=2" alt=""><h2>文件</h2>
       ${gate.user ? `<p style="color:var(--red)">${esc(gate.user)} 沒有管理員權限，或權限已到期。</p><button class="btn ghost" data-gsignout>改用其他帳號</button>`
         : '<p>僅限管理員登入</p><button class="btn" data-gsignin>以 Google 帳號登入</button>'}</div>`;
     return;

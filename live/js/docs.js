@@ -121,8 +121,7 @@ async function qrPoster(s) {
   const n = q.getModuleCount(), cells = [];
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) cells.push(`M${c} ${r}h1v1h-1z`);
   const L = n * 0.26, o = (n - L) / 2; // logo 佔中間約四分之一（容錯等級 H 可蓋住 30%）
-  // 中間的圖和首頁一樣：有上傳新版視覺就用新圖
-  let logo = `${base}img/logo.png`; try { const b = JSON.parse(localStorage.getItem('jdb-brand') || 'null'); if (b && b.logo) logo = b.logo; } catch (e) { /* 用預設圖 */ }
+  const logo = `${base}img/logo.png?v=2`;
   const svg = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-4" y="-4" width="${n + 8}" height="${n + 8}" fill="#fff"/><path d="${cells.join('')}" fill="#000"/>
     <rect x="${o - 0.8}" y="${o - 0.8}" width="${L + 1.6}" height="${L + 1.6}" rx="1.6" fill="#fff"/><image href="${logo}" x="${o}" y="${o}" width="${L}" height="${L}"/></svg>`;
   const shown = url.replace(/^https?:\/\//, '').replace(/\/$/, '');

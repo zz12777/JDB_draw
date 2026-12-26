@@ -3,7 +3,6 @@ import { moveOld } from '../live/js/privkeys.js';
 import { FIREBASE, ADMINS, ROOT, CUR_ED, REG_ROOT, ARCHIVED } from '../live/js/config.js';
 import { toCn } from '../js/util.js';
 import { esc, icon, toast, sysNav, staffHead } from '../live/js/ui.js';
-import { refreshBrand } from '../live/js/brand.js';
 import { mergeHistory } from '../live/js/history.js';
 import { newsInit, newsPanel, newsClick, newsToggle, newsInput, newsFile } from './news.js';
 import { siteInit, sitePanel, trafficPanel, siteToggle, siteClick, siteInput } from './siteadmin.js';
@@ -61,7 +60,7 @@ function render() {
     <div class="top-actions">${st.admin ? sysNav('home', base) : ''}${st.user ? `<div class="top-group"><a href="#" data-signout title="${esc(st.user)}">登出</a></div>` : ''}</div>`;
   if (!st.ready) return;
   if (!st.admin) {
-    $('#main').innerHTML = `<div class="login"><img src="${base}live/img/logo.png" alt="" data-brand><h2>交大盃</h2>
+    $('#main').innerHTML = `<div class="login"><img src="${base}live/img/logo.png?v=2" alt=""><h2>交大盃</h2>
       ${st.user ? `<p style="color:var(--red)">${esc(st.user)} 沒有管理員權限，或權限已到期。</p><button class="btn ghost" data-signout>改用其他帳號</button>`
         : '<p>僅限管理員登入</p><button class="btn" data-signin>以 Google 帳號登入</button>'}</div>`;
     return;
@@ -138,10 +137,6 @@ function render() {
   else if (atab === 'site') body = `<div class="row" style="margin:0 0 12px"><a class="btn ghost sm" href="${base}" target="_blank" rel="noopener">看官網</a></div>${sitePanel()}${newsPanel()}${trafficPanel()}`;
   else if (atab === 'msg') body = `${msgPanel()}${contactPanel()}`;
   else body = `${st.until ? `<p class="small muted">你的管理員權限到 ${fmtDate(st.until)} 為止。</p>` : ''}
-    <div class="panel"><h2>調整視覺</h2><section class="hero" style="margin:8px 0 0"><img src="${base}live/img/logo.png" alt="" data-brand>
-      <div>
-        ${st.until ? `<p>你的管理員權限到 ${fmtDate(st.until)} 為止。</p>` : ''}
-        <div class="row" style="margin-top:12px"><label class="btn ghost">${icon('upload')}選擇圖片<input type="file" accept="image/*" hidden id="vf"></label>${cr.saved && cr.saved.logo ? `<button class="btn ghost" data-vshare title="LINE、臉書分享連結時顯示的圖">${icon('download')}分享縮圖</button>` : ''}</div></div></section></div>
     <div class="panel"><div class="row"><h2 style="margin:0">賽程 QR code</h2><span class="spacer"></span><button class="btn ghost sm" data-qr="${esc(URLS.pub)}">產生</button></div></div>
     ${st.base ? adminPanel() + archPanel() : ''}`;
   $('#main').innerHTML = `<nav class="tabs atabs">${tabs}</nav>${body}`;
@@ -328,72 +323,9 @@ async function runArch() {
   }
 }
 
-// ---------------- 視覺 ----------------
-// 上傳圖片後，在圓形範圍內拖曳移動、調整大小，存成各頁的標誌與分頁圖示
-const D = 300; // 編輯畫布大小
-const cr = { img: null, zoom: 1, x: 0, y: 0, bg: '#ffffff', saved: null };
-// 用 REST 讀一次，不開即時連線（首頁訪客不佔同時連線數）
-fetch(`${FIREBASE.databaseURL}/branding.json`).then(r => (r.ok ? r.json() : null)).then(v => { cr.saved = v; if (!cr.img) render(); }).catch(() => {});
-
-/** 調整視覺的彈出視窗 */
-function drawBrand() {
-  let host = document.getElementById('vmodal');
-  if (!host) { host = document.createElement('div'); host.id = 'vmodal'; document.body.appendChild(host); }
-  if (!cr.img) { host.innerHTML = ''; return; }
-  host.innerHTML = `<div class="modal-bg"><div class="modal" style="width:min(720px,100%)">
-    <div class="row"><h2>調整視覺</h2><span class="spacer"></span><button class="btn ghost sm" data-vcancel aria-label="關閉" title="關閉">${icon('close')}</button></div>
-    <div class="vis" style="margin-top:10px">
-      <div class="vis-edit"><canvas id="cv" width="${D * 2}" height="${D * 2}" style="width:${D}px;height:${D}px" class="on"></canvas></div>
-      <div class="vis-side">
-        <label class="small">大小 <input type="range" id="vz" min="1" max="4" step="0.01" value="${cr.zoom}"></label>
-        <label class="small">背景 <input type="color" id="vb" value="${cr.bg}"></label>
-        <p class="small muted">在圓圈上拖曳可移動圖片。</p>
-        <div class="vis-prev"><canvas id="p1" width="120" height="120"></canvas><span class="onblue"><canvas id="p2" width="88" height="88"></canvas></span><canvas id="p3" width="32" height="32"></canvas></div>
-        <div class="row"><button class="btn" data-vsave>儲存並套用</button><button class="btn ghost" data-vcancel>取消</button></div>
-      </div></div></div></div>`;
-  paint();
-}
-function cover() { return D / Math.min(cr.img.width, cr.img.height); }
-function clamp() {
-  const s = cover() * cr.zoom, w = cr.img.width * s, h = cr.img.height * s;
-  cr.x = Math.max(-(w - D) / 2, Math.min((w - D) / 2, cr.x));
-  cr.y = Math.max(-(h - D) / 2, Math.min((h - D) / 2, cr.y));
-}
-/** 把目前的取景畫到 size 大小的圓形 */
-function drawCrop(ctx, size, mask) {
-  const k = size / D, s = cover() * cr.zoom * k;
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-  if (!mask) { ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); ctx.clip(); }
-  ctx.fillStyle = cr.bg; ctx.fillRect(0, 0, size, size);
-  const w = cr.img.width * s, h = cr.img.height * s;
-  ctx.drawImage(cr.img, size / 2 - w / 2 + cr.x * k, size / 2 - h / 2 + cr.y * k, w, h);
-  ctx.restore();
-  if (mask) { // 編輯畫面：圓圈外加深，看得到被裁掉的部分
-    ctx.save(); ctx.fillStyle = 'rgba(20, 35, 59, .55)'; ctx.beginPath(); ctx.rect(0, 0, size, size); ctx.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2, true); ctx.fill('evenodd');
-    ctx.strokeStyle = '#f2b90c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2 - 2, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-  }
-}
-function paint() {
-  const cv = document.getElementById('cv'); if (!cv) return;
-  drawCrop(cv.getContext('2d'), D * 2, true);
-  ['p1', 'p2', 'p3'].forEach(id => { const c = document.getElementById(id); if (c) drawCrop(c.getContext('2d'), c.width, false); });
-}
-function exportImg(size, type) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  drawCrop(c.getContext('2d'), size, false);
-  const v = c.toDataURL(type, 0.9);
-  return v.startsWith(`data:${type}`) ? v : c.toDataURL('image/png');
-}
-let drag = null;
-document.addEventListener('pointerdown', ev => { if (ev.target.id === 'cv' && cr.img) { drag = { x: ev.clientX, y: ev.clientY, ox: cr.x, oy: cr.y }; ev.target.setPointerCapture(ev.pointerId); } });
-document.addEventListener('pointermove', ev => { if (!drag) return; cr.x = drag.ox + ev.clientX - drag.x; cr.y = drag.oy + ev.clientY - drag.y; clamp(); paint(); });
-document.addEventListener('pointerup', () => { drag = null; });
 document.addEventListener('input', ev => {
   if (newsInput(ev.target)) return;
   if (siteInput(ev.target)) return;
-  if (ev.target.id === 'vz') { cr.zoom = Number(ev.target.value); clamp(); paint(); }
-  if (ev.target.id === 'vb') { cr.bg = ev.target.value; paint(); }
 });
 document.addEventListener('change', async ev => {
   if (await newsFile(ev.target)) return;
@@ -402,13 +334,6 @@ document.addEventListener('change', async ev => {
     try { await db.update(db.ref(database, `admins/${ev.target.dataset.nick}`), { name: ev.target.value.trim().slice(0, 30) }); toast('已更新暱稱'); } catch (err) { toast(`更新失敗：${err.message}`); }
     return;
   }
-  if (ev.target.id !== 'vf' || !ev.target.files[0]) return;
-  const img = new Image();
-  const file = ev.target.files[0];
-  ev.target.value = ''; // 同一個檔案可以再選一次
-  img.onload = () => { cr.img = img; cr.zoom = 1; cr.x = 0; cr.y = 0; drawBrand(); };
-  img.onerror = () => toast('無法讀取這張圖片');
-  img.src = URL.createObjectURL(file);
 });
 
 // ---------------- 公開頁 QR code ----------------
@@ -454,16 +379,6 @@ document.addEventListener('click', async ev => {
     return;
   }
   if ('qrclose' in d) { document.getElementById('vmodal').innerHTML = ''; return; }
-  if ('vcancel' in d) { cr.img = null; drawBrand(); return; }
-  if ('vsave' in d) {
-    const b = { logo: exportImg(360, 'image/webp'), icon: exportImg(64, 'image/png') };
-    try { db.goOnline(database); await db.set(db.ref(database, 'branding'), b); cr.saved = b; cr.img = null; refreshBrand(b); drawBrand(); render(); toast('新版視覺已套用'); }
-    catch (err) { toast(/permission/i.test(err.message) ? '儲存失敗：資料庫規則尚未更新' : `儲存失敗：${err.message}`); }
-    return;
-  }
-  // 分享縮圖：LINE、臉書抓的是網站上的固定圖檔（live/img/share.png），下載後交給維護者換上
-  if ('vshare' in d) { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 600); g.drawImage(img, 0, 0, 600, 600); const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'share.png'; a.click(); }; img.src = cr.saved.logo; return; }
-  if ('vreset' in d) { try { db.goOnline(database); await db.remove(db.ref(database, 'branding')); refreshBrand(null); location.reload(); } catch (err) { toast(`失敗：${err.message}`); } return; }
   if ('signin' in d) au.signInWithPopup(auth, new au.GoogleAuthProvider()).catch(err => toast(`登入失敗：${err.message}`));
   else if ('signout' in d) { ev.preventDefault(); au.signOut(auth); }
   else if (d.copy) { try { await navigator.clipboard.writeText(d.copy); toast('已複製網址'); } catch (e) { toast('無法複製，請手動選取'); } }
