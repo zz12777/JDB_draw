@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-page="info">
+<html lang="zh-Hant" class="onph" data-page="info">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com https://*.asia-southeast1.firebasedatabase.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' data: blob: https://*.asia-southeast1.firebasedatabase.app wss://*.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://script.google.com https://docs.google.com https://*.googleusercontent.com https://www.gstatic.com; frame-src 'self' https://nctu-ttc.firebaseapp.com https://www.google.com https://*.asia-southeast1.firebasedatabase.app; object-src 'none'; base-uri 'self'; form-action 'self'">
@@ -18,10 +18,23 @@
 <link rel="stylesheet" href="../live/css/live.css">
 <link rel="stylesheet" href="../site/chrome.css">
 <link rel="stylesheet" href="../site/site.css">
+<link rel="modulepreload" href="../site/chrome.js">
+<link rel="modulepreload" href="../site/site-data.js">
+<link rel="modulepreload" href="../site/md.js">
+<link rel="modulepreload" href="../live/js/config.js">
+<link rel="modulepreload" href="../live/js/lost.js">
+<link rel="modulepreload" href="../live/js/ui.js">
+<link rel="modulepreload" href="../live/js/sysnav.js">
+<link rel="modulepreload" href="../live/js/history.js">
+<link rel="modulepreload" href="../live/js/model.js">
+<link rel="modulepreload" href="../js/util.js">
+<link rel="modulepreload" href="../reg/js/model.js">
 </head>
-<body class="site">
-<header class="stop" id="stop"><a class="sbrand" href="../"><span><b>交大盃</b><small>全國大專校院桌球錦標賽</small></span></a></header>
-<main id="main"><section class="ssec"><h1>交大盃全國大專校院桌球錦標賽</h1><p>交大盃全國大專校院桌球錦標賽場地交通與往年選手住宿：地址、地圖、開車停車、大眾運輸與住宿。</p></section></main>
+<body class="site schrome">
+<!-- 程式載入前先顯示的畫面，和 site.js 畫出來的一樣，避免閃一下 -->
+<header class="stop" id="stop"><a class="sbrand" href="../" aria-label="交大盃首頁"><img class="swide" src="../site/logo-wide.png" alt="交大盃"></a></header>
+<section id="sbanner" class="sbanner" style="background-image:linear-gradient(180deg,rgba(10,30,70,.72),rgba(10,30,70,.42) 45%,rgba(10,30,70,.82)),url('../site/hero.jpg')"><div class="sbin"><h1>交通與住宿</h1></div></section>
+<main id="main"><noscript><section class="ssec"><p>交大盃全國大專校院桌球錦標賽場地交通與往年選手住宿：地址、地圖、開車停車、大眾運輸與住宿。</p></section></noscript></main>
 <footer id="sfoot"></footer>
 <script type="module" src="../site/site.js"></script>
 </body>

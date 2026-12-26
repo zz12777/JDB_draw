@@ -163,7 +163,7 @@ body.site .sbox { margin-bottom: 16px; background: #fff; }
 .led span::before { content: ''; width: 36px; height: 3px; background: var(--yellow); }
 .lhero h1 { margin: 0 0 30px; font-weight: 700; font-size: clamp(38px, 5.6vw, 72px); line-height: 1.2; letter-spacing: 1px; text-shadow: 0 2px 14px rgba(8,24,56,.45); }
 .lhero h1 small { display: block; margin-top: 6px; font-size: clamp(21px, 2.7vw, 34px); letter-spacing: 2px; }
-.lbtns { display: flex; flex-wrap: wrap; gap: 14px; }
+.lbtns { display: flex; flex-wrap: wrap; gap: 14px; min-height: 72px; }
 .lbtn { display: inline-flex; align-items: center; justify-content: space-between; gap: 40px; box-sizing: border-box; min-width: 236px; min-height: 72px; padding: 10px 22px 10px 26px; background: #fff; color: var(--blue); text-decoration: none; transition: background .2s, color .2s; }
 .lbtn b { font-weight: 700; font-size: 19px; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
 .lbtn small { display: block; font-size: 14px; line-height: 1.4; color: #44546d; }
